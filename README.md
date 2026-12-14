@@ -10,7 +10,7 @@ Goal: learn Kubernetes and infrastructure by making the decisions myself. Agents
 |---|---|---|---|
 | `hl-eb01` | HP EliteBook 840 G5, i7-8650U, 16 GB, 477 GB SSD | k3s server (control plane + worker) | Already owned. Battery acts as a built-in UPS. Own screen and keyboard for setup and recovery. |
 | `hl-m720q-01` | Lenovo M720q Tiny, i5-8500T, 16 GB, 256 GB NVMe | k3s server (control plane + worker) | Six cores, NVMe slot, low idle power. |
-| `hl-m720q-02` | Lenovo M720q Tiny, i5-8500T, 16 GB, 256 GB NVMe | k3s server (control plane + worker) | Identical hardware. Three servers give an etcd quorum of 3. |
+| `hl-m720q-02` | Lenovo M720q Tiny, i5-8500T, 16 GB, 256 GB NVMe | k3s server (control plane + worker) | Identical hardware. Three servers require an etcd quorum of 2, tolerating one server failure. |
 | `mac` | MacBook | Workstation only | arm64 laptop that sleeps. Runs `kubectl`, `helm`, `k9s`, SSH. |
 
 Supporting kit: unmanaged gigabit switch, Ethernet cables, 12V DC mini UPS for the ONT (ZTE F670L), Tailscale for remote access.

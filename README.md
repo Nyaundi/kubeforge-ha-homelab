@@ -15,6 +15,10 @@ Goal: learn Kubernetes and infrastructure by making the decisions myself. Agents
 
 Supporting kit: unmanaged gigabit switch, Ethernet cables, 12V DC mini UPS for the ONT (ZTE F670L), Tailscale for remote access.
 
+## Architecture
+
+Diagrams of the network, cluster, remote access, build order and failure modes: [docs/architecture.md](docs/architecture.md).
+
 ## Plan
 
 1. Ubuntu Server on bare metal on all three nodes, static IPs via DHCP reservations.

@@ -45,3 +45,31 @@ Measured: i5-8500T (6 cores, good), 14 GiB usable of 16 GB (iGPU shares some), 2
 | 8 | Ubuntu Desktop (GNOME, snaps) | Wastes RAM and CPU on a server node | Boot to text mode, remove desktop snaps, or reinstall Server |
 | 9 | `ssh` to the node: connection refused | OpenSSH server not installed or not running | `sudo apt install -y openssh-server` |
 | 10 | `smartctl` timed out waiting for sudo password | Not a disk problem | Re-run it and type the password promptly |
+
+### Fix commands for k3s-2 (run on the node console)
+```bash
+# 1. Static IP: set eno1 to 192.168.1.12 (edit the file under /etc/netplan/), then apply
+sudo nano /etc/netplan/*.yaml
+sudo netplan apply
+
+# 2. Swap off permanently
+sudo swapoff -a
+sudo sed -i '/swap/d' /etc/fstab
+sudo rm -f /swap.img
+
+# 3. SSH server
+sudo apt install -y openssh-server
+sudo systemctl enable --now ssh
+
+# 4. Headless: boot to text mode instead of GNOME
+sudo systemctl set-default multi-user.target
+sudo reboot
+
+# 5. Disk health (type the sudo password promptly)
+sudo smartctl -a /dev/nvme0n1 | head -30
+```
+From the Mac afterwards:
+```bash
+ssh-copy-id k3s-2@192.168.1.12
+ssh k3s-2@192.168.1.12 hostname
+```

@@ -1,0 +1,4 @@
+# TODO(owner): fill from the Immich chart docs for the pinned version.
+# Needs a Postgres with the vectors extension, Redis/Valkey, and a PVC for the
+# photo library. Start with local-path storage and back it up off-node.
+{}

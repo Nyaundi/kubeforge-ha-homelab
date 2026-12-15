@@ -1,0 +1,30 @@
+# Build log: issues and fixes
+
+Running record of problems met while standing the lab up. Fill in the bracketed parts in your own words.
+
+## 2026-12-15: first M720q gets Ubuntu
+
+| # | Problem | Cause | Fix / workaround | Prevention |
+|---|---|---|---|---|
+| 1 | Both M720q came with the power brick only, no wall lead | Refurbished units sold without the mains cable | Borrowed the EliteBook's mains lead for the M720q | Buy two mains leads (check the brick's inlet shape: C5 "cloverleaf" or C13). Keep spare leads |
+| 2 | EliteBook (node 1) is down because its lead is in use | Same cable shared between machines | Cluster build is paused for node 1 until it has its own lead | Return the EliteBook lead as soon as the M720q leads are bought |
+| 3 | Only monitor on hand is VGA | M720q outputs are DisplayPort/HDMI, not VGA | Plug one machine at a time into the TV by HDMI | Or buy an HDMI-to-VGA adapter. Not needed once the nodes are headless over SSH |
+| 4 | USB drive had to be prepared for boot | Needed a bootable installer | Formatted the 16 GB stick and installed Ventoy, then copied the Ubuntu ISO | Keep the ISO checksum next to the ISO |
+| 5 | Boot error `Verification failed: (0x1A) Security Violation` | Secure Boot rejects Ventoy's unsigned boot loader | [write which you did: disabled Secure Boot in BIOS, or enrolled the Ventoy key via MokManager] | Note the BIOS setting so the second node needs no debugging |
+
+### Photo observations (to check, not assumptions)
+- **Power brick:** the photos show a square-tip Lenovo brick with an attached DC lead, and a second compact wall-plug style adapter. Read the label on each. The M720q needs **20 V, 3.25 A (65 W)**. A 45 W adapter may boot but can throttle or refuse under load.
+- **Desktop vs Server:** the TV shows a graphical Ubuntu desktop with `unattended-upgrades` running. If you installed Ubuntu *Desktop*, it wastes RAM and CPU on a k3s node. Prefer Ubuntu Server 24.04 on all three nodes, or at least run `sudo systemctl set-default multi-user.target` to boot without the GUI. Check with `systemctl get-default`.
+- **Placement:** the router and cables are on the TV stand. Keep the power strip off the floor and keep airflow around the M720q vents.
+
+### Next checks on this node
+```bash
+lscpu | grep "Model name"; free -h; lsblk; sudo smartctl -a /dev/nvme0n1 | head -30
+ip -br a        # confirm the static address
+swapon --show   # expect nothing
+```
+
+## Decision-log material (answer in your own words)
+- Why one machine at a time on the TV, instead of buying a monitor?
+- Secure Boot: disable it or enrol the key? What is the trade-off?
+- What would you check first when a node shows no display?

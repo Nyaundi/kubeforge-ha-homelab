@@ -6,10 +6,16 @@ variable "nodes" {
   description = "Node name to static IP. The first key (sorted) becomes the cluster-init server."
   type        = map(string)
   default = {
-    "hl-elitebook-01" = "192.168.1.11"
-    "hl-m720q-01"     = "192.168.1.12"
-    "hl-m720q-02"     = "192.168.1.13"
+    "k3s-1" = "192.168.1.11"
+    "k3s-2" = "192.168.1.12"
+    "k3s-3" = "192.168.1.13"
   }
+}
+
+variable "api_vip" {
+  description = "kube-vip floating API address, added as a TLS SAN."
+  type        = string
+  default     = "192.168.1.10"
 }
 
 variable "ssh_user" {
@@ -54,7 +60,7 @@ resource "terraform_data" "init_server" {
 
   provisioner "remote-exec" {
     inline = [
-      "installer=$(curl -sfL https://get.k3s.io) && printf '%s\\n' \"$installer\" | INSTALL_K3S_VERSION='${var.k3s_version}' K3S_TOKEN='${var.k3s_token}' sudo -E sh -s - server --cluster-init --tls-san ${local.first_ip}",
+      "installer=$(curl -sfL https://get.k3s.io) && printf '%s\\n' \"$installer\" | INSTALL_K3S_VERSION='${var.k3s_version}' K3S_TOKEN='${var.k3s_token}' sudo -E sh -s - server --cluster-init --tls-san ${local.first_ip} --tls-san ${var.api_vip} --disable servicelb",
     ]
   }
 }

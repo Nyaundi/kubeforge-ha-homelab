@@ -81,5 +81,5 @@ resource "terraform_data" "join_server" {
 }
 
 output "next_step" {
-  value = "scp ${var.ssh_user}@${local.first_ip}:/etc/rancher/k3s/k3s.yaml ~/.kube/kubeforge.yaml, then replace 127.0.0.1 with ${local.first_ip}"
+  value = "mkdir -p ~/.kube && (umask 077; touch ~/.kube/kubeforge.yaml && chmod 600 ~/.kube/kubeforge.yaml && ssh -i '${pathexpand(var.ssh_private_key_path)}' ${var.ssh_user}@${local.first_ip} 'sudo -n cat /etc/rancher/k3s/k3s.yaml' > ~/.kube/kubeforge.yaml), then replace 127.0.0.1 with ${local.first_ip}"
 }

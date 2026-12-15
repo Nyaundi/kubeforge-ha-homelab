@@ -54,7 +54,7 @@ resource "terraform_data" "init_server" {
 
   provisioner "remote-exec" {
     inline = [
-      "curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='${var.k3s_version}' K3S_TOKEN='${var.k3s_token}' sudo -E sh -s - server --cluster-init --tls-san ${local.first_ip}",
+      "installer=$(curl -sfL https://get.k3s.io) && printf '%s\\n' \"$installer\" | INSTALL_K3S_VERSION='${var.k3s_version}' K3S_TOKEN='${var.k3s_token}' sudo -E sh -s - server --cluster-init --tls-san ${local.first_ip}",
     ]
   }
 }

@@ -85,3 +85,23 @@ flowchart TD
     F1 --> Power["House power cut"] --> BAD2["All nodes stop.<br/>EliteBook battery lasts a while.<br/>Clean shutdown before long outages."]
     F1 --> Net["Router or switch"] --> BAD3["Nodes cannot talk.<br/>Single point of failure."]
 ```
+
+## 6. Platform stack and bootstrap order
+
+```mermaid
+flowchart TD
+    A["Ubuntu Server 24.04<br/>static IPs, swap off"] --> B["Tailscale"]
+    B --> C["k3s --cluster-init<br/>+ 2 servers joined"]
+    C --> D["kube-vip<br/>API VIP 192.168.1.10"]
+    D --> E["Traefik ingress"]
+    E --> F["Sealed Secrets (0007)"]
+    F --> G["Argo CD"]
+    G --> H["cert-manager"]
+    G --> I["kube-prometheus-stack"]
+    G --> J["Loki + Grafana Alloy"]
+    G --> K["cloudflared (0008)"]
+    G --> L["Apps: Immich (0009), Jellyfin, Vaultwarden, ..."]
+    I --> J
+```
+
+Logging: Loki runs in single-binary mode with filesystem storage and 7 to 14 days retention, so it fits the 8 GB node. Grafana Alloy collects pod logs (Promtail is deprecated). Grafana from kube-prometheus-stack is the single UI for metrics and logs. Pin Loki to a 16 GB node.

@@ -4,6 +4,8 @@
 - name: Install k3s servers
   hosts: k3s_servers
   serial: 1
+  vars_files:
+    - ../group_vars/all.yml
   vars:
     init_host: "{{ groups['k3s_servers'] | map('extract', hostvars) | selectattr('k3s_init', 'defined') | map(attribute='ansible_host') | first }}"
   tasks:

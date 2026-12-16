@@ -51,6 +51,14 @@
         - { port: "10250", proto: tcp }
         - { port: "8472", proto: udp }
 
+    - name: Allow k3s pod and service networks
+      community.general.ufw:
+        rule: allow
+        src: "{{ item }}"
+      loop:
+        - 10.42.0.0/16
+        - 10.43.0.0/16
+
     - name: Enable the firewall, default deny incoming
       community.general.ufw:
         state: enabled

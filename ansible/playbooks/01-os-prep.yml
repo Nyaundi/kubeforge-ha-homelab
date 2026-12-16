@@ -91,10 +91,14 @@
         line: HandleLidSwitch=ignore
       notify: Restart logind
 
+    - name: Install rfkill
+      ansible.builtin.apt:
+        name: rfkill
+        state: present
+
     - name: Keep Wi-Fi off so etcd traffic never goes over it
-      ansible.builtin.command: nmcli radio wifi off
+      ansible.builtin.command: rfkill block wifi
       changed_when: false
-      failed_when: false
 
   handlers:
     - name: Restart logind

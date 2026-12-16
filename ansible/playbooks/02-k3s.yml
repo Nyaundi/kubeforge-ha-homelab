@@ -1,0 +1,57 @@
+---
+# Installs k3s as three servers with embedded etcd. Needs K3S_TOKEN in the environment.
+# serial: 1 so the init node (k3s-1) is up before the others join.
+- name: Install k3s servers
+  hosts: k3s_servers
+  serial: 1
+  vars_files:
+    - ../group_vars/all.yml
+  vars:
+    init_host: "{{ groups['k3s_servers'] | map('extract', hostvars) | selectattr('k3s_init', 'defined') | map(attribute='ansible_host') | first }}"
+  tasks:
+    - name: Check token is set
+      ansible.builtin.assert:
+        that: k3s_token | length > 0
+        fail_msg: "Export K3S_TOKEN first (e.g. openssl rand -hex 32)."
+      no_log: true
+
+    - name: Is k3s already installed
+      ansible.builtin.stat:
+        path: /usr/local/bin/k3s
+      register: k3s_bin
+
+    - name: Download the installer
+      ansible.builtin.get_url:
+        url: https://get.k3s.io
+        dest: /usr/local/bin/k3s-install.sh
+        mode: "0755"
+      when: not k3s_bin.stat.exists
+
+    - name: Install the init server
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/k3s-install.sh server --cluster-init
+          --node-ip {{ ansible_host }} --tls-san {{ ansible_host }} --tls-san {{ api_vip }}
+          --disable servicelb
+      environment:
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+        K3S_TOKEN: "{{ k3s_token }}"
+      when: not k3s_bin.stat.exists and (k3s_init | default(false))
+      no_log: true
+
+    - name: Join the other servers
+      ansible.builtin.command:
+        cmd: >-
+          /usr/local/bin/k3s-install.sh server
+          --server https://{{ init_host }}:6443
+          --node-ip {{ ansible_host }} --tls-san {{ ansible_host }} --tls-san {{ api_vip }}
+          --disable servicelb
+      environment:
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+        K3S_TOKEN: "{{ k3s_token }}"
+      when: not k3s_bin.stat.exists and not (k3s_init | default(false))
+      no_log: true
+
+    - name: Wait for the node to be Ready
+      ansible.builtin.command: k3s kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=180s
+      changed_when: false

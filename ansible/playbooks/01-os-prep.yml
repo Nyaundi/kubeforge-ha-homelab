@@ -1,0 +1,107 @@
+---
+# Brings every node to the same baseline. Safe to re-run after a reinstall or power cut.
+- name: OS baseline
+  hosts: k3s_servers
+  tasks:
+    - name: Disable swap now
+      ansible.builtin.command: swapoff -a
+      changed_when: false
+
+    - name: Remove swap entries from fstab
+      ansible.builtin.replace:
+        path: /etc/fstab
+        regexp: '^([^#].*\sswap\s.*)$'
+        replace: '# \1'
+
+    - name: Remove the swap file
+      ansible.builtin.file:
+        path: /swap.img
+        state: absent
+
+    - name: Install base packages
+      ansible.builtin.apt:
+        name: [curl, ufw, unattended-upgrades, nfs-common, open-iscsi]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Enable unattended upgrades
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        mode: "0644"
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+
+    - name: Allow SSH
+      community.general.ufw:
+        rule: allow
+        port: "22"
+        proto: tcp
+
+    - name: Allow k3s traffic from the LAN only
+      community.general.ufw:
+        rule: allow
+        src: 192.168.1.0/24
+        port: "{{ item.port }}"
+        proto: "{{ item.proto }}"
+      loop:
+        - { port: "6443", proto: tcp }
+        - { port: "2379:2380", proto: tcp }
+        - { port: "10250", proto: tcp }
+        - { port: "8472", proto: udp }
+
+    - name: Allow k3s pod and service networks
+      community.general.ufw:
+        rule: allow
+        src: "{{ item }}"
+      loop:
+        - 10.42.0.0/16
+        - 10.43.0.0/16
+
+    - name: Enable the firewall, default deny incoming
+      community.general.ufw:
+        state: enabled
+        policy: deny
+        direction: incoming
+
+    # Confirm key login works in a second terminal before running this on a new node.
+    - name: Disable SSH password login
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/00-keys-only.conf
+        mode: "0644"
+        content: |
+          PasswordAuthentication no
+          PermitRootLogin no
+      notify: Restart ssh
+
+  handlers:
+    - name: Restart ssh
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
+
+- name: Laptop settings (keep the lid closed)
+  hosts: laptops
+  tasks:
+    - name: Ignore the lid switch
+      ansible.builtin.lineinfile:
+        path: /etc/systemd/logind.conf
+        regexp: '^#?HandleLidSwitch='
+        line: HandleLidSwitch=ignore
+      notify: Restart logind
+
+    - name: Install rfkill
+      ansible.builtin.apt:
+        name: rfkill
+        state: present
+
+    - name: Keep Wi-Fi off so etcd traffic never goes over it
+      ansible.builtin.command: rfkill block wifi
+      changed_when: false
+
+  handlers:
+    - name: Restart logind
+      ansible.builtin.service:
+        name: systemd-logind
+        state: restarted

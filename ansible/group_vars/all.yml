@@ -1,0 +1,4 @@
+k3s_version: "v1.31.4+k3s1"
+api_vip: "192.168.1.10"
+# Read the token from the environment; never write it to a file in Git.
+k3s_token: "{{ lookup('ansible.builtin.env', 'K3S_TOKEN') }}"

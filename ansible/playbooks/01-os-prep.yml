@@ -68,7 +68,7 @@
     # Confirm key login works in a second terminal before running this on a new node.
     - name: Disable SSH password login
       ansible.builtin.copy:
-        dest: /etc/ssh/sshd_config.d/50-keys-only.conf
+        dest: /etc/ssh/sshd_config.d/00-keys-only.conf
         mode: "0644"
         content: |
           PasswordAuthentication no

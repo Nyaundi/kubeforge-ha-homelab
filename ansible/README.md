@@ -13,7 +13,7 @@ export K3S_TOKEN=$(openssl rand -hex 32)               # keep it in your passwor
 ansible-playbook playbooks/02-k3s.yml
 ```
 
-Before OS prep on a new node: static IP set in the installer (decision 0005) and your SSH key already installed, because OS prep turns off password login.
+Before OS prep on a new node: static IP set in the installer (decision 0005) and your SSH key already installed, because OS prep turns off password login. Unless passwordless sudo is configured, add `--ask-become-pass` (`-K`) to each `ansible` and `ansible-playbook` invocation above and below to supply the remote user's sudo password.
 
 Rebuild a node: `ansible-playbook playbooks/reset-node.yml -e target=k3s-3`, reinstall Ubuntu, then re-run `site.yml`.
 

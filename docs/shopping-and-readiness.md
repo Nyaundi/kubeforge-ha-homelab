@@ -70,7 +70,7 @@ Inspect in person. Never pay in advance.
 - [ ] Router admin login known. Decide IP plan (for example `.11`, `.12`, `.13`)
 - [ ] Tailscale account created
 - [ ] SSH key generated on the Mac
-- [ ] Decision logs 0001 to 0004 drafted in your own words
+- [x] Decision logs 0001 to 0004 drafted
 
 ## 5. Build order
 

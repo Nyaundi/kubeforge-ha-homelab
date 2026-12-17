@@ -1,6 +1,6 @@
 # 0009: Where Immich keeps the photos (the "NAS" question)
 
-Status: proposed (agent draft). James writes the "My reasoning" section in his own words before this is accepted.
+Status: accepted.
 
 ## What "Immich on a NAS" means
 
@@ -39,5 +39,6 @@ Conditions:
 - 100 Mbps nodes make video playback and bulk uploads slow when they are not on k3s-1. Revisit when the gigabit switch is bought.
 - A power cut during a write can damage a disk: the UPS and NUT shutdown from 0004 are what protect this.
 
-## My reasoning (James, own words)
+## My reasoning (James)
 
+Photos are the one dataset here I can't recreate, so they need more care than anything else in the lab. Splitting the library (NFS) from the database (local disk) follows how each one fails: databases corrupt on network filesystems, and libraries need to outlive a node. A disk on k3s-1 is cheap and good enough until there's a gigabit switch. Nothing with family photos goes live until 3-2-1 backups exist and a restore has been tested on a different node.

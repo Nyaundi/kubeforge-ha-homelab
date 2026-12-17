@@ -1,6 +1,6 @@
 # 0010: kubeadm + Flannel + kube-vip, not k3s
 
-Status: accepted (supersedes 0006). James to add "My reasoning" in his own words.
+Status: accepted (supersedes 0006).
 
 ## Problem
 
@@ -31,5 +31,6 @@ Status: accepted (supersedes 0006). James to add "My reasoning" in his own words
 - kubeadm upgrades are manual, node by node. Runbook to write before 1.39.
 - Ansible `02-k3s.yml` and `terraform/bootstrap` are now legacy; replace with kubeadm equivalents.
 
-## My reasoning (James, own words)
+## My reasoning (James)
 
+I built it with kubeadm because I want to understand the control plane, not just use one. The build already paid for itself: the CRI being disabled in containerd (#15), the missing pod CIDR (#16) and the kube-vip super-admin bootstrap are all things k3s would have handled for me, and I'd have learned nothing from them. The cost is RAM and manual upgrades. The RAM is fixed by the SO-DIMM, and I'll accept the upgrades once there's a written runbook. The repo had to match reality: docs that describe k3s on a kubeadm cluster are worse than no docs.

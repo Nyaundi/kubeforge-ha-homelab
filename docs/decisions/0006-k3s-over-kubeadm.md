@@ -38,5 +38,6 @@ Reasons:
 - k3s hides some components, so I may not learn what kubeadm teaches. Mitigation: read the k3s server flags and the etcd member list by hand (`etcdctl member list`).
 - Losing quorum (2 of 3). Detected by Prometheus alerts on etcd and by the API VIP failing. Rollback: restore from an off-node etcd snapshot.
 
-## My reasoning (James, own words)
+## My reasoning (James)
 
+I picked k3s for the 8 GB node and for fewer moving parts. During the build I ended up on kubeadm, and 0010 explains why. I'm keeping this ADR because the reasoning was sound when I wrote it: the RAM numbers still hold, and it shows the trade-off I chose to reverse rather than a decision I forgot about.

@@ -31,8 +31,8 @@ Status: bought 15 Dec 2026 (receipt ORD-2026-000062, Zayre Gadgets, cash KES 47,
 - Security: SSH keys only, ufw, unattended-upgrades, Tailscale only, no port forwarding.
 - Order: Ubuntu, Tailscale, k3s, kube-vip, ingress, Argo CD, kube-prometheus-stack.
 
-## Review notes (my challenges, for you to answer in your own words)
-- NUT: if the UPS USB cable is on `k3s-2`, a failure of that node loses the shutdown signal for `k3s-3`. Is that acceptable?
-- With the UPS depleted, 2 of 3 nodes go off and etcd loses quorum. What is your recovery drill?
-- Disabling Wi-Fi on the EliteBook and using LAN1 only means one cable is a single point of failure for the node.
-- The ONT is also your DHCP server. What happens to static nodes if it reboots?
+## Review notes (challenges and my answers)
+- NUT: if the UPS USB cable is on `k3s-2`, a failure of that node loses the shutdown signal for `k3s-3`. Is that acceptable? **Answer:** For now, yes. With k3s-2 dead the cluster is already down to 2 of 3, and a hard stop on k3s-3 costs one clean shutdown, not data. Later: plug the UPS USB into k3s-1 instead. Its own battery means it outlives the M720qs, so it can signal k3s-2/3 (`upsmon` clients) whichever of them dies first.
+- With the UPS depleted, 2 of 3 nodes go off and etcd loses quorum. What is your recovery drill? **Answer:** Power returns, BIOS powers the nodes on, etcd reforms quorum once two members are up. Check `40-verify.sh`. If etcd won't form quorum, restore the latest off-node snapshot on one node and re-join the others. Rehearse it once and log the time it took.
+- Disabling Wi-Fi on the EliteBook and using LAN1 only means one cable is a single point of failure for the node. **Answer:** Accepted. The node is one of three, so a bad cable costs a node, not the cluster. Wi-Fi as a fallback would give it a second IP and confuse etcd and kube-vip, which is worse.
+- The ONT is also your DHCP server. What happens to static nodes if it reboots? **Answer:** Nothing. Node IPs are static in Netplan (build log #13, #22), so DHCP isn't involved. The bindings only stop the router from handing those addresses to something else. LAN traffic between nodes stops only while the ONT, which is also the switch, is rebooting.

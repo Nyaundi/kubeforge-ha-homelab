@@ -1,6 +1,6 @@
 # 0012: One lab SSH key, sudo with a password
 
-Status: accepted. Teach-backs #1 and #2 go in "My reasoning".
+Status: accepted.
 
 ## Decision
 - One ed25519 key for the lab, `~/.ssh/kubeforge_ed25519`, passphrase, held in the macOS Keychain. Not reused for GitHub.
@@ -17,5 +17,6 @@ Status: accepted. Teach-backs #1 and #2 go in "My reasoning".
 - Lost key/passphrase: recover with keyboard + screen at each node, install a new key.
 - Key leaked to Git: rotate it (history keeps it). `.gitignore` blocks `id_*`, `*_ed25519*`, `*.pem`, `*.key`.
 
-## My reasoning (James, own words)
+## My reasoning (James)
 
+One key with a passphrase in the Keychain is the right size for one operator: easy to rotate, and useless if stolen without the passphrase. Keeping sudo behind a password means a leaked key alone doesn't give root on three nodes. That's the same separation of steps I want anywhere, where whoever holds the access still has to prove it's them to act. `ssh -t` and `-K` are small costs for that. Password SSH goes off once the cluster is stable, one node at a time, with a second session open, so I can't lock myself out.

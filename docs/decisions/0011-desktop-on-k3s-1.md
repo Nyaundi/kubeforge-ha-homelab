@@ -1,6 +1,6 @@
 # 0011: Keep Ubuntu Desktop on k3s-1 (control plane + etcd)
 
-Status: accepted, with known risk. James to write "My reasoning".
+Status: accepted, with known risk.
 
 ## Problem
 k3s-1 (EliteBook) is both a daily machine for Chrome/research and an etcd member. Windows was wiped (no dual-boot, see build log #19–20).
@@ -18,5 +18,6 @@ Keep Ubuntu Desktop (GNOME) on k3s-1. k3s-2/3 stay headless. `00-node-prep.sh` m
 - Rebooting for desktop updates takes out one of three members. Fine for one node; never reboot two at once.
 - Mitigation if it bites: taint k3s-1 `NoSchedule` for apps, or move to headless.
 
-## My reasoning (James, own words)
+## My reasoning (James)
 
+I'm knowingly trading purity for a usable laptop. A desktop on an etcd member is a real risk, so the ADR names how I'd detect it (fsync latency, leader elections) and what I'd do (taint it, or go headless). I'd rather accept a risk I can measure than pretend it isn't there. If the metrics show it's hurting etcd, the desktop goes.

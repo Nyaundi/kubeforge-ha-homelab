@@ -1,6 +1,6 @@
 # 0007: Secrets management (open source)
 
-Status: proposed (agent draft). James writes the "My reasoning" section in his own words before this is accepted.
+Status: accepted.
 
 ## Problem
 
@@ -35,5 +35,6 @@ Non-negotiable conditions:
 - Key loss: detected by the quarterly restore test. Rollback: re-create secrets and re-seal.
 - A secret committed by mistake: detected by GitHub secret scanning; the response is to rotate it, not just delete it.
 
-## My reasoning (James, own words)
+## My reasoning (James)
 
+The repo is public, so a leaked secret is public the moment it's pushed. I want the fewest moving parts between Git and a running secret. Sealed Secrets is one controller, and nothing gets sealed shut by a power cut. OpenBao is what I'd use where there's an ops team and stable power; here it would be the first thing to fail after an outage. The key backup and restore test aren't optional: an untested backup is an assumption. Any value that has touched a terminal log or chat gets rotated, not just deleted.

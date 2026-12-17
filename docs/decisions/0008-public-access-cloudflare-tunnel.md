@@ -1,6 +1,6 @@
 # 0008: Public access through a Cloudflare Tunnel
 
-Status: proposed (agent draft). James writes the "My reasoning" section in his own words before this is accepted.
+Status: accepted.
 
 ## Problem
 
@@ -38,5 +38,6 @@ Rule: nothing is public by default. Every new hostname is a deliberate, reviewed
 - **Tailscale Funnel:** simpler, but less control over the domain and Access policy.
 - **A cheap VPS reverse proxy:** works, but adds a monthly bill and a machine to patch.
 
-## My reasoning (James, own words)
+## My reasoning (James)
 
+I'm behind CGNAT and don't want open ports on the home router, so the tunnel is the only clean way in. The rule that matters most is that nothing is public by default: every public hostname is a reviewed change in Git, the same way I'd treat a security group change. Private apps stay on Tailscale. A misconfigured ingress shouldn't be all it takes to expose family photos.

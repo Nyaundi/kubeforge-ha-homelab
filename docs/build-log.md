@@ -127,6 +127,7 @@ Hugo blog built into an image by CI, deployed as 2 pods, published through a Clo
 | 46 | Outages found out from people on X, not from me | Prometheus runs in the cluster it watches | Scheduled GitHub Actions check every 5 min from outside: apex, `www` and the post must return 200 and contain `KubeForge`. Opens or closes an `outage` issue | Probe from outside the failure domain |
 
 State: **live at https://njsafaris.com.** Blog 2/2 pods on k3s-2/k3s-3 (image `sha-094f90c…`), cloudflared 2/2 with 4 tunnel connections. Open: turn on Always Use HTTPS (plain `http://` still answers 200), rotate the tunnel token.
+| 47 | No idea how many people read the post, or who was probing it | Only Prometheus metrics, no logs | Loki + Alloy in `monitoring`, Grafana dashboard *Blog visitors* parsing the nginx access log. First read: 111 page views, 75 unique IPs, 76 bot/scanner requests (WordPress `xmlrpc.php` probes), top referrer `t.co` (X). nginx now also logs `CF-IPCountry` | Real visitors and scanners arrive together: filter both, and call the number an estimate |
 
 ## Next: HA conversion
 

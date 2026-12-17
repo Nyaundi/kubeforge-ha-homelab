@@ -39,7 +39,7 @@
         port: "22"
         proto: tcp
 
-    - name: Allow k3s traffic from the LAN only
+    - name: Allow control-plane and Flannel traffic from the LAN only
       community.general.ufw:
         rule: allow
         src: 192.168.1.0/24
@@ -49,6 +49,8 @@
         - { port: "6443", proto: tcp }
         - { port: "2379:2380", proto: tcp }
         - { port: "10250", proto: tcp }
+        - { port: "10257", proto: tcp }
+        - { port: "10259", proto: tcp }
         - { port: "8472", proto: udp }
 
     - name: Allow k3s pod and service networks

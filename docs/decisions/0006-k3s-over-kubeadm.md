@@ -1,6 +1,6 @@
 # 0006: k3s with embedded etcd and kube-vip, not kubeadm with Calico
 
-Status: proposed (agent draft). James writes the "My reasoning" section in his own words before this is accepted.
+Status: superseded by [0010](0010-kubeadm-over-k3s.md). Kept for the record.
 
 ## Problem
 

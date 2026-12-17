@@ -73,3 +73,49 @@ From the Mac afterwards:
 ssh-copy-id k3s-2@192.168.1.12
 ssh k3s-2@192.168.1.12 hostname
 ```
+
+## 2026-12-16: k3s-2 static IP reservation, Netplan cutover, and SSH verified
+
+Host: `k3s-2-ThinkCentre-M720q` (`k3s-2`), NIC `eno1` (MAC `98:fa:9b:84:dd:86`), gateway `192.168.1.1`.
+
+| # | Problem / Step | Cause / Context | Fix / Action Taken | Verification |
+|---|---|---|---|---|
+| 11 | `eno1` showed `DOWN` and `NO-CARRIER` with no IPv4 lease | No active link/lease initially before router/port fix | Resolved link issue so `eno1` came `UP` and pulled DHCP `192.168.1.10/24` with gateway `192.168.1.1` | `ip -br addr` showed `eno1 UP 192.168.1.10/24`; `ip route show default` showed `192.168.1.1` |
+| 12 | Needed router-side IP reservation for static `192.168.1.12` | Avoid DHCP address drift and keep `192.168.1.10` clear for kube-vip | Logged into ZTE F670L (`192.168.1.1`) -> **Local Network** -> **DHCP Binding** -> **New Item**, entered `eno1`, MAC `98:fa:9b:84:dd:86`, IP `192.168.1.12`, and clicked **Apply** | Binding saved under **DHCP Binding** on the F670L |
+| 13 | Netplan `/etc/netplan/00-installer-config.yaml` was on DHCP | Subiquity wrote `dhcp4: true` by default | Edited `/etc/netplan/00-installer-config.yaml` via `sudo nano` to set `dhcp4: false`, `addresses: [192.168.1.12/24]`, route `via: 192.168.1.1`, and DNS `[1.1.1.1, 8.8.8.8]`, then ran `sudo netplan try` | `ip -br addr` showed `192.168.1.12/24`; `ping -c 3 192.168.1.1` and `ping -c 3 1.1.1.1` returned `0% packet loss` |
+| 14 | Confirmed remote terminal access over LAN | Needed SSH access to manage node without local console | Verified/enabled `ssh` (`openssh-server`) and connected remotely via SSH | `ssh k3s-2@192.168.1.12` succeeded |
+
+## 2026-12-17 morning: k3s-1 (EliteBook) gets Ubuntu, SSH keys, hostnames
+
+| # | Problem / step | Cause | Fix | Lesson |
+|---|---|---|---|---|
+| 19 | Dual-boot plan: Disk Management offered 52 MB, then 0 MB to shrink C: (108 GB free) | Unmovable files at the end of NTFS (pagefile, hiberfil, shadow copies) | `powercfg /h off`, pagefile fixed at 2 GB via registry (`wmic` is gone on new Windows; `Set-CimInstance` needs a piped instance, not `-ClassName`). Still 0 MB | Windows shrink is unreliable; GParted from the live USB could shrink `nvme0n1p3` (min 376527 MiB) |
+| 20 | Manual partitioning in the installer was confusing and risky on a daily-driver | Dual-boot adds GRUB/BitLocker/clock issues for little gain | **Abandoned dual-boot.** Backed up Documents, Desktop, Downloads, screenshots, dot-folders and Chrome (sync + bookmarks export) to Google Drive, then *Erase disk and install* Ubuntu Desktop 26.04.1 | Decide the disk layout before booting the installer. Restore from backup not tested before wiping (accepted) |
+| 21 | Ventoy: USB vanished from the F9 menu after a reboot | USB re-enumerated | Re-plug in another port, F9 again, Ventoy → *Boot in normal mode* | |
+| 22 | After install `enp0s31f6` had `169.254.x.x`, no default route | No DHCP lease yet | Static Netplan in `/etc/netplan/00-installer-config.yaml` (keeps `match: macaddress: b4:b6:86:8c:a2:6f`, `set-name`, `renderer: NetworkManager`), `.11/24`, gw `192.168.1.1`, DNS 1.1.1.1/8.8.8.8 | First attempt failed on typos: `NetworkManage`, `macaddresses`, `addressess`, duplicate `version: 2`. Always `sudo netplan try` |
+| 23 | Router reservation for k3s-1 | Avoid DHCP handing out .11 | ZTE F670L → Local Network → DHCP Binding: `b4:b6:86:8c:a2:6f` → `192.168.1.11` | Same as #12 for k3s-2 |
+| 24 | Password SSH to all nodes | No keys yet | `ssh-keygen -t ed25519 -a 100 -f ~/.ssh/kubeforge_ed25519` (passphrase, macOS keychain), `ssh-copy-id` to each node, `~/.ssh/config` hosts `k3s-1/2/3` with per-host `User`, `IdentitiesOnly yes`. Verified with `BatchMode=yes PasswordAuthentication=no` | Password login still enabled on nodes: disable after the cluster is up (ADR 0012) |
+| 25 | `sudo -n true` fails on all nodes | Default Ubuntu sudo needs a password | Kept it. Use `ssh -t` and Ansible `-K` | See ADR 0012 |
+| 26 | Hostnames were `k3s-N-HP-EliteBook-840-G5` / `k3s-N-ThinkCentre-M720q` | Installer default | `ssh -t k3s-N 'sudo hostnamectl set-hostname k3s-N'` before any kubeadm run | Node names and etcd member names come from the hostname; renaming later means re-joining |
+| 27 | `ssh k3s-1 'sudo ...'`: `a terminal is required to authenticate` | sudo needs a TTY to prompt | `ssh -t` | |
+| 28 | k3s-1 had a 4 GB `/swap.img` active | Desktop installer default | `swapoff -a`, fstab line commented. File still on disk (removed by `00-node-prep.sh`) | M720q nodes already had no swap |
+| 29 | `/etc/hosts` on k3s-1: `127.0.1.1 k3s-1-HP-EliteBook-840-G5`, no peers | Installer default | Added `.11/.12/.13` entries. `127.0.1.1 k3s-1` still listed first, so `getent hosts k3s-1` returns 127.0.1.1 | `00-node-prep.sh` now deletes the 127.0.1.1 line |
+| 30 | Pre-flight checks | — | VIP `.10` free (no ping reply). RAM: k3s-1 14 Gi (desktop uses ~5 Gi), k3s-2 14 Gi, k3s-3 7.1 Gi. Disks: 468 G / 233 G / 218 G (k3s-3 is `/dev/sda`, SATA) | |
+| 31 | Docker CE installed on k3s-1 (docker-ce, `containerd.io`) and `kubectl` installed twice (binary in `/usr/local/bin` + apt) | Following the Docker docs first | Docker's `containerd.io` ships `disabled_plugins = ["cri"]` → cause of #15. Stray kubectl removed by `00-node-prep.sh` | Kubernetes needs containerd, not Docker. Docker can stay for local builds |
+
+## 2026-12-17 afternoon: kubeadm bring-up (1 control plane + 2 workers)
+
+Pivot: built with kubeadm v1.38.0 + containerd + Flannel instead of k3s (see [ADR 0010](decisions/0010-kubeadm-over-k3s.md)). All nodes Ubuntu 26.04.1 LTS. k3s-1 = EliteBook on `enp0s31f6` (containerd 2.4.3); k3s-2/3 = M720q (containerd 2.2.2).
+
+| # | Problem | Cause | Fix | Now automated in |
+|---|---|---|---|---|
+| 15 | `kubeadm init`: `unknown service runtime.v1.RuntimeService` | Distro `config.toml` had `disabled_plugins = ["cri"]` and `SystemdCgroup = false` | `containerd config default > /etc/containerd/config.toml`, drop `cri` from `disabled_plugins`, `SystemdCgroup = true`, restart containerd | `scripts/ha/00-node-prep.sh` |
+| 16 | `kube-flannel` CrashLoop: `node "k3s-1" pod cidr not assigned` | `kubeadm init` ran without `--pod-network-cidr=10.244.0.0/16` | Added `--allocate-node-cidrs=true` and `--cluster-cidr=10.244.0.0/16` to `/etc/kubernetes/manifests/kube-controller-manager.yaml` | `podSubnet` in `scripts/ha/kubeadm-config.yaml` |
+| 17 | Workers: `Unable to locate package kubelet/kubeadm` | Kubernetes apt repo not added | Added `pkgs.k8s.io/core:/stable:/v1.38/deb/` with its keyring | `00-node-prep.sh` |
+| 18 | k3s-2 `kubeadm join` preflight: no `/var/run/containerd/containerd.sock`, `ip_forward` not 1 | containerd not installed/running; sysctl missing | Installed containerd (CRI on, systemd cgroups), wrote `/etc/sysctl.d/k8s.conf`, `sysctl --system` | `00-node-prep.sh` |
+
+Result: 3 nodes `Ready`, Flannel `1/1` on each. Not HA yet: workers joined to `192.168.1.11:6443`.
+
+## Next: HA conversion
+
+Follow [runbooks/ha-control-plane.md](runbooks/ha-control-plane.md): reset all three, init k3s-1 behind the kube-vip VIP `192.168.1.10`, join k3s-2/3 with `--control-plane`. Log results here as #32+.

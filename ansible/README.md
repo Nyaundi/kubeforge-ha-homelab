@@ -1,3 +1,5 @@
+> **Legacy:** `02-k3s.yml` installs k3s, which this cluster no longer uses (ADR 0010). Use `scripts/ha/` until a kubeadm playbook replaces it. `01-os-prep.yml` is still valid.
+
 # Ansible: node configuration
 
 Ansible sets the state of each node. Terraform is kept for resources with an API (Cloudflare, Helm apps).

@@ -1,18 +1,22 @@
 # Copy to hosts.yml (git-ignored) and adjust. Addresses match decision 0005.
 all:
   vars:
-    ansible_user: ubuntu
-    ansible_ssh_private_key_file: ~/.ssh/id_ed25519
+    # Key and per-host user come from ~/.ssh/config (Host k3s-1/2/3, kubeforge_ed25519).
+    # sudo needs a password: run playbooks with -K (ADR 0012).
+    ansible_ssh_private_key_file: ~/.ssh/kubeforge_ed25519
   children:
     k3s_servers:
       hosts:
         k3s-1:
           ansible_host: 192.168.1.11
+          ansible_user: k3s-1
           k3s_init: true
         k3s-2:
           ansible_host: 192.168.1.12
+          ansible_user: k3s-2
         k3s-3:
           ansible_host: 192.168.1.13
+          ansible_user: k3s-3
     laptops:
       hosts:
         k3s-1:

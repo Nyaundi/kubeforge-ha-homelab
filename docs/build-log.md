@@ -118,4 +118,24 @@ Result: 3 nodes `Ready`, Flannel `1/1` on each. Not HA yet: workers joined to `1
 
 ## Next: HA conversion
 
-Follow [runbooks/ha-control-plane.md](runbooks/ha-control-plane.md): reset all three, init k3s-1 behind the kube-vip VIP `192.168.1.10`, join k3s-2/3 with `--control-plane`. Log results here as #32+.
+Follow [runbooks/ha-control-plane.md](runbooks/ha-control-plane.md): reset all three, init k3s-1 behind the kube-vip VIP `192.168.1.10`, join k3s-2/3 with `--control-plane`. Log results with the next free number.
+
+## 2026-12-17 evening: blog on the cluster, domain, Cloudflare Tunnel
+
+Hugo blog built into an image by CI, deployed as 2 pods, published through a Cloudflare Tunnel ([runbook](runbooks/blog-and-cloudflare-tunnel.md), [ADR 0013](decisions/0013-temporary-blog-domain.md)).
+
+| # | Problem / step | Cause | Fix | Lesson |
+|---|---|---|---|---|
+| 32 | Mac couldn't reach any node: `No route to host`, ARP `(incomplete)` for .12, router fine | Nodes not on the LAN at the time (link/power), not a firewall: ARP fails below ufw | Nodes back up later; reachable from the Mac | `No route to host` + incomplete ARP = layer 2, check cables and power before ufw |
+| 33 | Mac's default kubectl context was the **work EKS cluster** | `~/.kube/config` is the work config | Homelab kubeconfig copied to `~/.kube/kubeforge.yaml`; every homelab command sets `KUBECONFIG` explicitly and checks the server is `192.168.1.11:6443` first | Never run homelab commands on the default context |
+| 34 | First CI run failed: Trivy found fixable HIGH/CRITICAL CVEs (busybox, ssl_client, zlib) in `nginx-unprivileged:1.31.7-alpine3.24` | Base image older than the Alpine fixes | `apk upgrade --no-cache` as root in the runtime stage, then `USER 101` | The gate works: the base image tag isn't the patch level |
+| 35 | Anonymous GHCR manifest check returned 404, but the cluster pulled the image fine | My check was wrong (token/scope), not the package | Trust the real pull: pods went `Running` on k3s-2/3 | Verify with the consumer, not a proxy check |
+| 36 | `kenyakart.co.ke` didn't resolve (NXDOMAIN) | Expired; registry status `serverHold` / `inactive` (registrar HostAfrica) | Switched to `njsafaris.com` (Namecheap, paid to 2027-08-15) as a temporary domain, ADR 0013. `baseURL` changed, image rebuilt (`sha-094f90c`) and rolled out | Check WHOIS status before planning around a domain |
+| 37 | njsafaris.com still had 11 `A` records (`@`, `mail`, `cpanel`, `whm`, `ftp`, `webdisk`, `autodiscover`...) to `66.29.153.202`, plus `www` CNAME | Imported from the suspended Namecheap cPanel hosting | Deleted the 11 `A` records in Cloudflare. `www` CNAME removed so the tunnel can own it. MX left in place | Tunnel routes fail if a record with the same name exists |
+| 38 | Nameservers moved from `dns1/dns2.namecheaphosting.com` to `amy`/`greg.ns.cloudflare.com` | Needed for Cloudflare to serve the zone and tunnel records | Namecheap → Nameservers → Custom DNS | Verified in WHOIS, `1.1.1.1` and `8.8.8.8` |
+| 39 | Tunnel `kubeforge` created (Free plan; dashboard now calls it Networks → Connectors, routes are "Published application routes"). Routes `njsafaris.com` and `www` → `http://blog.blog.svc.cluster.local:80` | Remotely-managed tunnel; the form has no scheme dropdown, so `http://` goes in the Service URL | Token stored as Secret `cloudflared/cloudflared-token` | Connectors registered in `nbo02`, `jnb01`, `jnb04`. Public HTTPS 200 on both hostnames, CSP and X-Frame-Options intact |
+| 40 | cloudflared `CrashLoopBackOff` after the first Secret | Secret held 19 bytes, not the token: `pbpaste \| grep` ran when the clipboard didn't hold the tunnel command | Replaced via `create --dry-run=client -o yaml \| kubectl apply -f -`, `rollout restart` | Check the Secret's length or hash, never print it. Token was shared in chat: **rotate it** |
+| 41 | `kubectl` run with `!` in the agent chat hit the work EKS cluster | Each `!` command is a fresh shell; the earlier `export KUBECONFIG` didn't carry over | Prefix every command with `KUBECONFIG=~/.kube/kubeforge.yaml`, or use one Terminal window | Check the server URL before any write |
+| 42 | Mac got `https://njsafaris.com` with a `*.web-hosting.com` certificate | Mac's DNS cache still had the old Namecheap IP | Public resolvers already on Cloudflare; `curl --resolve` to a Cloudflare IP returned 200. Flush: `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder` | Old A records linger in local caches after a nameserver move |
+
+State: **live at https://njsafaris.com.** Blog 2/2 pods on k3s-2/k3s-3 (image `sha-094f90c…`), cloudflared 2/2 with 4 tunnel connections. Open: turn on Always Use HTTPS (plain `http://` still answers 200), rotate the tunnel token.

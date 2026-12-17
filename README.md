@@ -31,7 +31,7 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 - [x] kubeadm cluster up: 1 control plane + 2 workers, Flannel running ([build log](docs/build-log.md) #15–18)
 - [ ] Convert to 3 control planes behind kube-vip: [runbook](docs/runbooks/ha-control-plane.md), scripts in [`scripts/ha/`](scripts/ha)
 - [ ] Failover test passed (one node down, API stays up)
-- [ ] Blog on the cluster at kenyakart.co.ke via Cloudflare Tunnel: [runbook](docs/runbooks/blog-and-cloudflare-tunnel.md), site in [`blog/`](blog), manifests in [`k8s/`](k8s). Blocked: domain on `serverHold` until renewed
+- [ ] Blog on the cluster at njsafaris.com (temporary, [ADR 0013](docs/decisions/0013-temporary-blog-domain.md)) via Cloudflare Tunnel: [runbook](docs/runbooks/blog-and-cloudflare-tunnel.md), site in [`blog/`](blog), manifests in [`k8s/`](k8s). Running in-cluster; public once the nameservers move to Cloudflare
 - [ ] Tailscale, Argo CD, apps, off-node etcd backups
 - [ ] Replace legacy k3s Ansible/Terraform with kubeadm equivalents
 

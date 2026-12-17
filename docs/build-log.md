@@ -1,6 +1,6 @@
 # Build log: issues and fixes
 
-Running record of problems met while standing the lab up. Fill in the bracketed parts in your own words.
+Every problem hit while building the lab, in the order it happened: what broke, why, the fix and what it taught. Numbers are stable IDs referenced from ADRs and runbooks, so they are never reused. Entries #15–18 were written after #19–31 and sit in the section where they happened.
 
 ## 2026-12-15: first M720q gets Ubuntu
 
@@ -10,29 +10,17 @@ Running record of problems met while standing the lab up. Fill in the bracketed 
 | 2 | EliteBook (node 1) is down because its lead is in use | Same cable shared between machines | Cluster build is paused for node 1 until it has its own lead | Return the EliteBook lead as soon as the M720q leads are bought |
 | 3 | Only monitor on hand is VGA | M720q outputs are DisplayPort/HDMI, not VGA | Plug one machine at a time into the TV by HDMI | Or buy an HDMI-to-VGA adapter. Not needed once the nodes are headless over SSH |
 | 4 | USB drive had to be prepared for boot | Needed a bootable installer | Formatted the 16 GB stick and installed Ventoy, then copied the Ubuntu ISO | Keep the ISO checksum next to the ISO |
-| 5 | Boot error `Verification failed: (0x1A) Security Violation` | Secure Boot rejects Ventoy's unsigned boot loader | [write which you did: disabled Secure Boot in BIOS, or enrolled the Ventoy key via MokManager] | Note the BIOS setting so the second node needs no debugging |
+| 5 | Boot error `Verification failed: (0x1A) Security Violation` | Secure Boot rejects Ventoy's unsigned boot loader | Got past it and booted the installer. Whether Secure Boot was disabled or the Ventoy key enrolled was not recorded | Record BIOS changes at the time, so the next node needs no debugging |
 
 ### Photos
 ![Power adapter, square Lenovo tip](images/m720q-power-adapter-1.jpeg)
 ![Second, compact wall-plug adapter](images/m720q-power-adapter-2.jpeg)
 ![Ubuntu running on the TV, first M720q](images/ubuntu-running-on-tv.jpeg)
 
-### Photo observations (to check, not assumptions)
-- **Power brick:** the photos show a square-tip Lenovo brick with an attached DC lead, and a second compact wall-plug style adapter. Read the label on each. The M720q needs **20 V, 3.25 A (65 W)**. A 45 W adapter may boot but can throttle or refuse under load.
-- **Desktop vs Server:** the TV shows a graphical Ubuntu desktop with `unattended-upgrades` running. If you installed Ubuntu *Desktop*, it wastes RAM and CPU on a k3s node. Prefer Ubuntu Server 24.04 on all three nodes, or at least run `sudo systemctl set-default multi-user.target` to boot without the GUI. Check with `systemctl get-default`.
-- **Placement:** the router and cables are on the TV stand. Keep the power strip off the floor and keep airflow around the M720q vents.
-
-### Next checks on this node
-```bash
-lscpu | grep "Model name"; free -h; lsblk; sudo smartctl -a /dev/nvme0n1 | head -30
-ip -br a        # confirm the static address
-swapon --show   # expect nothing
-```
-
-## Decision-log material (answer in your own words)
-- Why one machine at a time on the TV, instead of buying a monitor?
-- Secure Boot: disable it or enrol the key? What is the trade-off?
-- What would you check first when a node shows no display?
+### Notes from the photos
+- **Power:** the M720q needs a 20 V, 3.25 A (65 W) brick. A 45 W adapter may boot but can throttle under load.
+- **Desktop vs Server:** the nodes were installed with Ubuntu Desktop. The fix for k3s-2/3 is #8 (text-mode boot); k3s-1 keeps its desktop on purpose ([ADR 0011](decisions/0011-desktop-on-k3s-1.md)).
+- **Placement:** keep the power strip off the floor and leave airflow around the M720q vents.
 
 ## 2026-12-15 late: k3s-2 check results and fixes
 
@@ -78,7 +66,7 @@ ssh k3s-2@192.168.1.12 hostname
 
 Host: `k3s-2-ThinkCentre-M720q` (`k3s-2`), NIC `eno1` (MAC `98:fa:9b:84:dd:86`), gateway `192.168.1.1`.
 
-| # | Problem / Step | Cause / Context | Fix / Action Taken | Verification |
+| # | Problem / step | Cause | Fix | Verification |
 |---|---|---|---|---|
 | 11 | `eno1` showed `DOWN` and `NO-CARRIER` with no IPv4 lease | No active link/lease initially before router/port fix | Resolved link issue so `eno1` came `UP` and pulled DHCP `192.168.1.10/24` with gateway `192.168.1.1` | `ip -br addr` showed `eno1 UP 192.168.1.10/24`; `ip route show default` showed `192.168.1.1` |
 | 12 | Needed router-side IP reservation for static `192.168.1.12` | Avoid DHCP address drift and keep `192.168.1.10` clear for kube-vip | Logged into ZTE F670L (`192.168.1.1`) -> **Local Network** -> **DHCP Binding** -> **New Item**, entered `eno1`, MAC `98:fa:9b:84:dd:86`, IP `192.168.1.12`, and clicked **Apply** | Binding saved under **DHCP Binding** on the F670L |
@@ -116,10 +104,6 @@ Pivot: built with kubeadm v1.38.0 + containerd + Flannel instead of k3s (see [AD
 
 Result: 3 nodes `Ready`, Flannel `1/1` on each. Not HA yet: workers joined to `192.168.1.11:6443`.
 
-## Next: HA conversion
-
-Follow [runbooks/ha-control-plane.md](runbooks/ha-control-plane.md): reset all three, init k3s-1 behind the kube-vip VIP `192.168.1.10`, join k3s-2/3 with `--control-plane`. Log results with the next free number.
-
 ## 2026-12-17 evening: blog on the cluster, domain, Cloudflare Tunnel
 
 Hugo blog built into an image by CI, deployed as 2 pods, published through a Cloudflare Tunnel ([runbook](runbooks/blog-and-cloudflare-tunnel.md), [ADR 0013](decisions/0013-temporary-blog-domain.md)).
@@ -127,7 +111,7 @@ Hugo blog built into an image by CI, deployed as 2 pods, published through a Clo
 | # | Problem / step | Cause | Fix | Lesson |
 |---|---|---|---|---|
 | 32 | Mac couldn't reach any node: `No route to host`, ARP `(incomplete)` for .12, router fine | Nodes not on the LAN at the time (link/power), not a firewall: ARP fails below ufw | Nodes back up later; reachable from the Mac | `No route to host` + incomplete ARP = layer 2, check cables and power before ufw |
-| 33 | Mac's default kubectl context was the **work EKS cluster** | `~/.kube/config` is the work config | Homelab kubeconfig copied to `~/.kube/kubeforge.yaml`; every homelab command sets `KUBECONFIG` explicitly and checks the server is `192.168.1.11:6443` first | Never run homelab commands on the default context |
+| 33 | Mac's default kubectl context pointed at an **unrelated work cluster** | `~/.kube/config` is the work config | Homelab kubeconfig copied to `~/.kube/kubeforge.yaml`; every homelab command sets `KUBECONFIG` explicitly and checks the server is `192.168.1.11:6443` first | Never run homelab commands on the default context |
 | 34 | First CI run failed: Trivy found fixable HIGH/CRITICAL CVEs (busybox, ssl_client, zlib) in `nginx-unprivileged:1.31.7-alpine3.24` | Base image older than the Alpine fixes | `apk upgrade --no-cache` as root in the runtime stage, then `USER 101` | The gate works: the base image tag isn't the patch level |
 | 35 | Anonymous GHCR manifest check returned 404, but the cluster pulled the image fine | My check was wrong (token/scope), not the package | Trust the real pull: pods went `Running` on k3s-2/3 | Verify with the consumer, not a proxy check |
 | 36 | `kenyakart.co.ke` didn't resolve (NXDOMAIN) | Expired; registry status `serverHold` / `inactive` (registrar HostAfrica) | Switched to `njsafaris.com` (Namecheap, paid to 2027-08-15) as a temporary domain, ADR 0013. `baseURL` changed, image rebuilt (`sha-094f90c`) and rolled out | Check WHOIS status before planning around a domain |
@@ -135,7 +119,7 @@ Hugo blog built into an image by CI, deployed as 2 pods, published through a Clo
 | 38 | Nameservers moved from `dns1/dns2.namecheaphosting.com` to `amy`/`greg.ns.cloudflare.com` | Needed for Cloudflare to serve the zone and tunnel records | Namecheap → Nameservers → Custom DNS | Verified in WHOIS, `1.1.1.1` and `8.8.8.8` |
 | 39 | Tunnel `kubeforge` created (Free plan; dashboard now calls it Networks → Connectors, routes are "Published application routes"). Routes `njsafaris.com` and `www` → `http://blog.blog.svc.cluster.local:80` | Remotely-managed tunnel; the form has no scheme dropdown, so `http://` goes in the Service URL | Token stored as Secret `cloudflared/cloudflared-token` | Connectors registered in `nbo02`, `jnb01`, `jnb04`. Public HTTPS 200 on both hostnames, CSP and X-Frame-Options intact |
 | 40 | cloudflared `CrashLoopBackOff` after the first Secret | Secret held 19 bytes, not the token: `pbpaste \| grep` ran when the clipboard didn't hold the tunnel command | Replaced via `create --dry-run=client -o yaml \| kubectl apply -f -`, `rollout restart` | Check the Secret's length or hash, never print it. Token was shared in chat: **rotate it** |
-| 41 | `kubectl` run with `!` in the agent chat hit the work EKS cluster | Each `!` command is a fresh shell; the earlier `export KUBECONFIG` didn't carry over | Prefix every command with `KUBECONFIG=~/.kube/kubeforge.yaml`, or use one Terminal window | Check the server URL before any write |
+| 41 | `kubectl` run with `!` in the agent chat hit the work cluster | Each `!` command is a fresh shell; the earlier `export KUBECONFIG` didn't carry over | Prefix every command with `KUBECONFIG=~/.kube/kubeforge.yaml`, or use one Terminal window | Check the server URL before any write |
 | 42 | Mac got `https://njsafaris.com` with a `*.web-hosting.com` certificate | Mac's DNS cache still had the old Namecheap IP | Public resolvers already on Cloudflare; `curl --resolve` to a Cloudflare IP returned 200. Flush: `sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder` | Old A records linger in local caches after a nameserver move |
 | 43 | Rebooting k3s-1 would take the site down even though blog and cloudflared run on k3s-2/3 | Both CoreDNS pods were on k3s-1 (scheduled there before the workers joined), so cloudflared couldn't resolve `blog.blog.svc.cluster.local` | `kubectl -n kube-system rollout restart deploy/coredns`: pods now on k3s-2 (10.244.1.7) and k3s-3 (10.244.2.6). Public 200 after the rollout. k3s-1 itself recovers on its own after a reboot (kubelet/containerd enabled, API back in ~20 s) | Check where cluster DNS runs, not just your app. Placement isn't enforced: a later reschedule can stack them again until HA and a spread constraint |
 | 44 | Two people on X reported the site down | k3s-1 reboot 16:13–16:17 UTC: cloudflared logs show `lookup blog.blog.svc.cluster.local` failures, because CoreDNS lived only on k3s-1 (#43) | Fixed by #43. Site checked 200 on both hostnames at 17:26 UTC; `http://` now 301s to HTTPS | Reboots of k3s-1 are a public outage until HA. Announce maintenance, or wait for the rebuild |
@@ -143,3 +127,7 @@ Hugo blog built into an image by CI, deployed as 2 pods, published through a Clo
 | 46 | Outages found out from people on X, not from me | Prometheus runs in the cluster it watches | Scheduled GitHub Actions check every 5 min from outside: apex, `www` and the post must return 200 and contain `KubeForge`. Opens or closes an `outage` issue | Probe from outside the failure domain |
 
 State: **live at https://njsafaris.com.** Blog 2/2 pods on k3s-2/k3s-3 (image `sha-094f90c…`), cloudflared 2/2 with 4 tunnel connections. Open: turn on Always Use HTTPS (plain `http://` still answers 200), rotate the tunnel token.
+
+## Next: HA conversion
+
+Follow [runbooks/ha-control-plane.md](runbooks/ha-control-plane.md): reset all three, init k3s-1 behind the kube-vip VIP `192.168.1.10`, join k3s-2/3 with `--control-plane`. Log results with the next free number.

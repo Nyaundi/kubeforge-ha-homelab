@@ -28,7 +28,7 @@ Non-negotiable conditions:
 ## Alternatives rejected, and when to revisit
 
 - **SOPS + age:** good, and also works for Terraform variables. Rejected for now because the Argo CD plugin is extra setup before there is any cluster.
-- **External Secrets + OpenBao:** the closest match to Key Vault and workload identity used at TechHalo, so it is a strong later learning project. Rejected for now because a vault that must be unsealed after every power cut is the wrong first dependency on a power-cut-prone lab.
+- **External Secrets + OpenBao:** the closest match to the Key Vault and workload-identity patterns common in production, so it is a strong later learning project. Rejected for now because a vault that must be unsealed after every power cut is the wrong first dependency on a power-cut-prone lab.
 
 ## Risk (and how I would detect it)
 

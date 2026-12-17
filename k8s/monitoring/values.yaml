@@ -58,6 +58,12 @@ grafana:
     limits: { memory: 512Mi }
   service:
     type: ClusterIP
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc:3100
 
 prometheusOperator:
   resources:

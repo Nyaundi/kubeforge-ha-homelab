@@ -14,6 +14,24 @@ helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheu
   --version 96.6.0 -n monitoring -f k8s/monitoring/values.yaml --wait --timeout 10m
 ```
 
+## Logs and visitor analytics
+
+Loki (single binary, 7 d retention) stores logs from every pod; Alloy reads them through the Kubernetes API, so it needs no host access.
+
+```bash
+export KUBECONFIG=~/.kube/kubeforge.yaml
+helm repo add grafana https://grafana.github.io/helm-charts
+helm upgrade --install loki grafana/loki --version 7.7.0 -n monitoring -f k8s/monitoring/loki-values.yaml --wait
+helm upgrade --install alloy grafana/alloy --version 1.17.0 -n monitoring -f k8s/monitoring/alloy-values.yaml --wait
+kubectl apply -k k8s/monitoring/dashboards
+```
+
+Grafana dashboard **Blog visitors**: page views, unique visitors (by IP), bot and scanner requests, 5xx, views over time, top pages, referrers, countries, status codes and the raw access log. Page views exclude assets, scanner paths (`/wp-*`, `xmlrpc`, `.git`) and known bot user agents, so they are an estimate.
+
+- The visitor IP comes from `X-Forwarded-For` (set by cloudflared); the country from `CF-IPCountry` (set by Cloudflare), logged from image `nginx.conf` onward.
+- Visitor IPs are personal data: they stay in-cluster, 7 days, and never go into the repo or screenshots.
+- Cloudflare's own dashboard (Analytics & Logs) also counts traffic at the edge, including cached hits the cluster never sees.
+
 ## Open Grafana
 
 ```bash

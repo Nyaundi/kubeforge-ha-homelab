@@ -1,6 +1,6 @@
 # X thread 01: launch
 
-Post once https://kenyakart.co.ke is live. One block = one post. Rules this follows (research notes at the bottom):
+Post once https://njsafaris.com is live. One block = one post. Rules this follows (research notes at the bottom):
 - **No links in the thread body.** Links go in the first reply to post 1.
 - **One idea per post, numbers early,** written so a skimmer gets the story from post 1 alone.
 - **Keywords in plain sentences** (Kubernetes, kubeadm, etcd, HA, platform engineering, CI/CD, supply chain). X ranks by meaning, not hashtags; 2 tags max, last post only.
@@ -95,7 +95,7 @@ Follow along if you're into Kubernetes, platform engineering or homelabs. Ask me
 ---
 FIRST REPLY TO POST 1 (post immediately after the thread)
 
-Full write-up and every bug: https://kenyakart.co.ke/posts/homelab-status-december-2026/
+Full write-up and every bug: https://njsafaris.com/posts/homelab-status-december-2026/
 Code, scripts and decision records: https://github.com/Nyaundi/kubeforge-ha-homelab
 
 ---
@@ -110,7 +110,7 @@ I'm a platform/DevOps engineer (AWS, Terraform, Kubernetes, CI/CD security) open
 1. **Profile first:** recruiters look at the profile before the thread.
    - Name field: `James Rayan · Platform Engineer`.
    - Bio with searchable terms: `Platform & DevOps engineer · Kubernetes, AWS, Terraform, CI/CD security · building HA k8s at home in Nairobi`.
-   - Link: kenyakart.co.ke. Pinned post: this thread.
+   - Link: njsafaris.com. Pinned post: this thread.
 2. **Timing:** try a weekday around 16:00–18:00 EAT, which overlaps the European afternoon and the US East morning. Treat this as a test, not a rule; compare against a morning post next week.
 3. **The first hour matters most:** stay online and reply to every reply. Replies are the strongest signal on X.
 4. **Before posting:** reply thoughtfully to a few posts from homelab and Kubernetes accounts you follow that day. Don't drop links into their replies.

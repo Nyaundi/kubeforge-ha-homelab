@@ -1,6 +1,6 @@
 # Runbook: blog on the cluster, public through a Cloudflare Tunnel
 
-Target: `https://kenyakart.co.ke` (and `www.`) → Cloudflare edge → tunnel → `cloudflared` pods → `blog` Service → nginx pods. No router ports opened (ADR 0008).
+Target: `https://njsafaris.com` (and `www.`) → Cloudflare edge → tunnel → `cloudflared` pods → `blog` Service → nginx pods. No router ports opened (ADR 0008).
 
 | Piece | Where |
 |---|---|
@@ -10,25 +10,24 @@ Target: `https://kenyakart.co.ke` (and `www.`) → Cloudflare edge → tunnel �
 | Tunnel connector | `k8s/cloudflared/` (2 replicas, token from a Secret that is never committed) |
 | Routes (hostname → service) | Cloudflare dashboard (remotely-managed tunnel) |
 
-## 0. Blocker: the domain is suspended
+## 0. Domain
 
-As of 2026-12-17, WHOIS for `kenyakart.co.ke` shows:
+Temporary domain: **njsafaris.com** ([ADR 0013](../decisions/0013-temporary-blog-domain.md)). `njsafaris.com` expired and is on `serverHold`.
 
-- Expiry `2026-11-07`, status `serverHold` / `inactive`. Public DNS returns NXDOMAIN, so nothing on the domain resolves until it is renewed.
-- Registrar: **HostAfrica**. Nameservers are already Cloudflare's (`rajeev` / `tani`.ns.cloudflare.com).
+## 1. Move njsafaris.com to Cloudflare
 
-Do first: renew at HostAfrica (a late fee may apply in the grace or redemption period). Confirm the hold has lifted:
+1. Cloudflare dashboard → **Add a domain** → `njsafaris.com` → Free plan. Let it import the existing records.
+2. Review the imported records:
+   - Delete the `A` record for `@` (`66.29.153.202`, the suspended Namecheap hosting) and any `www` record. The tunnel recreates them.
+   - Keep `MX` and the mail `TXT` (SPF/DKIM) records if business email on this domain is still used. Otherwise delete them too.
+3. Namecheap → Domain List → `njsafaris.com` → Manage → **Nameservers: Custom DNS** → enter the two Cloudflare nameservers Cloudflare showed you. Save.
+4. Wait until Cloudflare marks the zone **Active** (minutes to a few hours). Check:
 
 ```bash
-whois kenyakart.co.ke | grep -i 'status\|expir'
-dig +short NS kenyakart.co.ke @1.1.1.1    # expect the two cloudflare.com nameservers
+dig +short NS njsafaris.com @1.1.1.1     # expect the two *.ns.cloudflare.com names
 ```
 
-## 1. Cloudflare zone
-
-1. Cloudflare dashboard → confirm `kenyakart.co.ke` is in your account and **Active**. If it isn't, add it on the Free plan. If Cloudflare gives you different nameservers than `rajeev`/`tani`, set those at HostAfrica.
-2. DNS → delete the old Shopify records (`A` → `23.227.38.x`, `CNAME www` → `shops.myshopify.com`) and anything else from the shop. Keep `MX`/`TXT` records only if you still use email on this domain.
-3. SSL/TLS → Edge Certificates → **Always Use HTTPS: on**, minimum TLS 1.2.
+5. SSL/TLS → Edge Certificates → **Always Use HTTPS: on**, minimum TLS 1.2.
 
 ## 2. Create the tunnel
 
@@ -38,8 +37,8 @@ dig +short NS kenyakart.co.ke @1.1.1.1    # expect the two cloudflare.com namese
 
 | Hostname | Service |
 |---|---|
-| `kenyakart.co.ke` | `HTTP` → `blog.blog.svc.cluster.local:80` |
-| `www.kenyakart.co.ke` | `HTTP` → `blog.blog.svc.cluster.local:80` |
+| `njsafaris.com` | `HTTP` → `blog.blog.svc.cluster.local:80` |
+| `www.njsafaris.com` | `HTTP` → `blog.blog.svc.cluster.local:80` |
 
 Cloudflare creates the proxied DNS records. HTTP to the Service is intentional: TLS ends at Cloudflare's edge, and inside the tunnel the traffic stays on the cluster network.
 
@@ -83,8 +82,8 @@ kubectl --kubeconfig "$KCFG" -n blog get pods -o wide        # spread across nod
 
 ```bash
 kubectl --kubeconfig "$KCFG" -n blog port-forward svc/blog 8080:80 & sleep 2; curl -s localhost:8080/healthz; kill %1
-curl -sI https://kenyakart.co.ke | head -5             # 200, server: cloudflare
-curl -sI http://kenyakart.co.ke | grep -i location     # redirect to https
+curl -sI https://njsafaris.com | head -5             # 200, server: cloudflare
+curl -sI http://njsafaris.com | grep -i location     # redirect to https
 ```
 
 Pass criteria: 200 over HTTPS on both hostnames, tunnel Healthy with 2 connectors, and a request still succeeds after `kubectl delete pod` on one blog pod and one cloudflared pod.

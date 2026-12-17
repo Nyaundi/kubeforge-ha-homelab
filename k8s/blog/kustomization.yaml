@@ -3,5 +3,5 @@ kind: Kustomization
 resources: [namespace.yaml, deployment.yaml]
 images:
   - name: ghcr.io/nyaundi/kubeforge-blog
-    # Immutable tag from the blog-image workflow run summary. Replace after the first build on main.
-    newTag: sha-REPLACE_WITH_COMMIT_SHA
+    # Immutable tag from the blog-image workflow run summary (bump per blog release).
+    newTag: sha-a973df2e33c66daf2fe2b35d48b06441d8a50fdc

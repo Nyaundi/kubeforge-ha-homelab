@@ -40,3 +40,12 @@ Useful dashboards: *Node Exporter / Nodes*, *Kubernetes / Compute Resources / Na
 ```bash
 helm -n monitoring uninstall kube-prometheus-stack && kubectl delete ns monitoring
 ```
+
+## External uptime check
+
+[.github/workflows/uptime.yml](../../.github/workflows/uptime.yml) runs every 5 minutes on GitHub's runners, outside the homelab. For the apex, `www` and the first post it expects 200 plus the text `KubeForge` (3 tries, 15 s timeout each).
+
+- Down: opens one issue labelled `outage` (or comments on the open one) and fails the run. GitHub emails you about both.
+- Back up: closes the issue with a timestamp. The issue history is the outage log.
+- It only runs once merged to `main`. Test with Actions → uptime → Run workflow.
+- GitHub cron is best effort: runs can start several minutes late. Fine for a blog, not an SLA.

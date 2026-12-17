@@ -1,0 +1,63 @@
+name: uptime
+
+# External uptime check for the blog. Runs on GitHub's runners, outside the
+# homelab, so it still reports when the whole cluster or the house is down.
+# Down: opens (or comments on) one issue labelled `outage`. Up again: closes it.
+# GitHub cron is best effort: runs can start late or be skipped under load.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      URLS: >-
+        https://njsafaris.com/
+        https://www.njsafaris.com/
+        https://njsafaris.com/posts/homelab-status-december-2026/
+    steps:
+      - name: Probe
+        id: probe
+        run: |
+          set -u
+          failed=""
+          for url in $URLS; do
+            ok=0
+            for _ in 1 2 3; do
+              code=$(curl -sS -o body.html -w '%{http_code}' --max-time 15 "$url" || echo 000)
+              if [ "$code" = 200 ] && grep -q 'KubeForge' body.html; then ok=1; break; fi
+              sleep 10
+            done
+            echo "$url -> $code"
+            [ "$ok" = 1 ] || failed="$failed $url($code)"
+          done
+          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update outage issue
+        if: steps.probe.outputs.failed != ''
+        run: |
+          gh label create outage --color B60205 --description "Site down (uptime workflow)" 2>/dev/null || true
+          n=$(gh issue list --label outage --state open --json number -q '.[0].number')
+          msg="Down at $(date -u +%FT%TZ): ${{ steps.probe.outputs.failed }} (run $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID)"
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$msg"
+          else gh issue create --title "Outage: njsafaris.com" --label outage --body "$msg"; fi
+          exit 1
+
+      - name: Close outage issue on recovery
+        if: steps.probe.outputs.failed == ''
+        run: |
+          n=$(gh issue list --label outage --state open --json number -q '.[0].number')
+          [ -z "$n" ] || gh issue close "$n" --comment "Back up at $(date -u +%FT%TZ)."

@@ -1,0 +1,25 @@
+# Used by 20-init-first-cp.sh on k3s-1. Values must match cluster.env.
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: 192.168.1.11
+  bindPort: 6443
+nodeRegistration:
+  criSocket: unix:///run/containerd/containerd.sock
+  kubeletExtraArgs:
+    - name: node-ip
+      value: 192.168.1.11
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+kubernetesVersion: v1.38.0
+controlPlaneEndpoint: "192.168.1.10:6443"
+networking:
+  podSubnet: 10.244.0.0/16      # fix #16: without this flannel crashes "pod cidr not assigned"
+  serviceSubnet: 10.96.0.0/12
+apiServer:
+  certSANs: [192.168.1.10, 192.168.1.11, 192.168.1.12, 192.168.1.13, k3s-1, k3s-2, k3s-3]
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd

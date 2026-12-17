@@ -1,5 +1,7 @@
 # Install Ubuntu Server 24.04 on the three nodes
 
+> **Planned procedure.** The nodes were actually installed with Ubuntu Desktop 26.04.1 LTS; see the [build log](build-log.md) #19–31 for what was done and [ADR 0011](decisions/0011-desktop-on-k3s-1.md) for why k3s-1 keeps its desktop.
+
 Do this per node. Install one, confirm SSH works, then repeat.
 
 ## 0. Prepare the USB (on the Mac)

@@ -22,7 +22,7 @@ Status: bought 15 Dec 2026 (receipt ORD-2026-000062, Zayre Gadgets, cash KES 47,
 9. **kube-vip in ARP mode** needs all nodes on one L2 segment (true here).
 10. **A 16 GB USB 2.0 stick** is slow but adequate for a 3 GB ISO.
 
-## Decisions (Gemini session, reviewed)
+## Decisions
 - Topology: 3 k3s servers, embedded etcd, `--cluster-init` on `k3s-1`; kube-vip VIP `192.168.1.10`.
 - Addresses: `.11` k3s-1 (EliteBook), `.12` k3s-2, `.13` k3s-3; shrink the ONT DHCP pool to `.50 to .200`.
 - Switch: skip for now; reject the 10/100 TL-SF1008D.
@@ -31,8 +31,8 @@ Status: bought 15 Dec 2026 (receipt ORD-2026-000062, Zayre Gadgets, cash KES 47,
 - Security: SSH keys only, ufw, unattended-upgrades, Tailscale only, no port forwarding.
 - Order: Ubuntu, Tailscale, k3s, kube-vip, ingress, Argo CD, kube-prometheus-stack.
 
-## Review notes (my challenges, for you to answer in your own words)
+## Open questions
 - NUT: if the UPS USB cable is on `k3s-2`, a failure of that node loses the shutdown signal for `k3s-3`. Is that acceptable?
-- With the UPS depleted, 2 of 3 nodes go off and etcd loses quorum. What is your recovery drill?
+- With the UPS depleted, 2 of 3 nodes go off and etcd loses quorum. What is the recovery drill?
 - Disabling Wi-Fi on the EliteBook and using LAN1 only means one cable is a single point of failure for the node.
-- The ONT is also your DHCP server. What happens to static nodes if it reboots?
+- The ONT is also the DHCP server. What happens to static nodes if it reboots?

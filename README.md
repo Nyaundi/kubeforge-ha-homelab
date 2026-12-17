@@ -1,8 +1,11 @@
-# kubeforge-home
+# KubeForge: HA Kubernetes homelab
 
-A 3-node HA Kubernetes homelab in Nairobi, built to be power-cut tolerant.
+[![blog-image](https://github.com/Nyaundi/kubeforge-ha-homelab/actions/workflows/blog-image.yml/badge.svg)](https://github.com/Nyaundi/kubeforge-ha-homelab/actions/workflows/blog-image.yml)
+[![uptime](https://github.com/Nyaundi/kubeforge-ha-homelab/actions/workflows/uptime.yml/badge.svg)](https://github.com/Nyaundi/kubeforge-ha-homelab/actions/workflows/uptime.yml)
 
-Goal: learn Kubernetes and infrastructure by making the decisions myself. Agents are a fast pair, but every decision here is written up in my own words in [docs/decisions](docs/decisions).
+A 3-node highly available Kubernetes cluster in Nairobi, built on second-hand hardware to survive weekly power cuts. Live site: **[njsafaris.com](https://njsafaris.com)**.
+
+Every decision is recorded as an ADR in [docs/decisions](docs/decisions), and every problem hit along the way is in the [build log](docs/build-log.md). AI agents are used as a pair; the decisions and reasoning are mine.
 
 ## Hardware
 
@@ -10,10 +13,10 @@ Goal: learn Kubernetes and infrastructure by making the decisions myself. Agents
 |---|---|---|---|
 | `k3s-1` (192.168.1.11) | HP EliteBook 840 G5, i7-8650U, 16 GB, 477 GB SSD | control plane + etcd + workloads | Already owned. Battery acts as a built-in UPS. Own screen and keyboard for setup and recovery. |
 | `k3s-2` (192.168.1.12) | Lenovo M720q Tiny, i5-8500T, 16 GB, 256 GB NVMe | control plane + etcd + workloads | Six cores, NVMe slot, low idle power. |
-| `k3s-3` (192.168.1.13) | Lenovo M720q Tiny, i5 8th gen, **8 GB**, 256 GB NVMe (receipt ORD-2026-000062) | control plane + etcd + workloads | Bought with 8 GB, not 16 GB: add one 8 GB SO-DIMM. Exact CPU model still to confirm with `lscpu`. Three servers require an etcd quorum of 2, tolerating one server failure. |
+| `k3s-3` (192.168.1.13) | Lenovo M720q Tiny, i5 8th gen, **8 GB**, 256 GB SATA SSD | control plane + etcd + workloads | Bought with 8 GB: one 8 GB SO-DIMM to add. Three members give etcd a quorum of 2, so one node can fail. |
 | `mac` | MacBook | Workstation only | arm64 laptop that sleeps. Runs `kubectl`, `helm`, `k9s`, SSH. |
 
-Supporting kit (switch deferred, see decision 0005):  Ethernet cables, 12V DC mini UPS for the ONT (ZTE F670L), Tailscale for remote access.
+Supporting kit (switch deferred, [ADR 0005](docs/decisions/0005-hardware-purchase-and-network.md)): Ethernet cables, 12V DC mini UPS for the ONT (ZTE F670L), Tailscale for remote access.
 
 ## Architecture
 
@@ -27,13 +30,29 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 
 ## Status
 
-- [x] Ubuntu, static IPs, SSH on all nodes
-- [x] kubeadm cluster up: 1 control plane + 2 workers, Flannel running ([build log](docs/build-log.md) #15–18)
+- [x] Ubuntu, static IPs, SSH keys on all nodes
+- [x] kubeadm cluster: 1 control plane + 2 workers, Flannel ([build log](docs/build-log.md) #15–18)
+- [x] Blog live at [njsafaris.com](https://njsafaris.com) through a Cloudflare Tunnel: [runbook](docs/runbooks/blog-and-cloudflare-tunnel.md), site in [`blog/`](blog), manifests in [`k8s/`](k8s). Domain is temporary ([ADR 0013](docs/decisions/0013-temporary-blog-domain.md))
+- [x] Interim monitoring (Prometheus, Grafana) and an external uptime check: [runbook](docs/runbooks/monitoring.md)
 - [ ] Convert to 3 control planes behind kube-vip: [runbook](docs/runbooks/ha-control-plane.md), scripts in [`scripts/ha/`](scripts/ha)
-- [ ] Failover test passed (one node down, API stays up)
-- [ ] Blog on the cluster at njsafaris.com (temporary, [ADR 0013](docs/decisions/0013-temporary-blog-domain.md)) via Cloudflare Tunnel: [runbook](docs/runbooks/blog-and-cloudflare-tunnel.md), site in [`blog/`](blog), manifests in [`k8s/`](k8s). Running in-cluster; public once the nameservers move to Cloudflare
-- [ ] Tailscale, Argo CD, apps, off-node etcd backups
+- [ ] Failover test passed (one node down, API and site stay up)
+- [ ] UPS with clean shutdown (NUT), off-node etcd backups
+- [ ] Tailscale, Argo CD, apps ([roadmap](docs/apps-roadmap.md))
 - [ ] Replace legacy k3s Ansible/Terraform with kubeadm equivalents
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| [`docs/decisions/`](docs/decisions) | ADRs: problem, decision, alternatives rejected, risk |
+| [`docs/build-log.md`](docs/build-log.md) | Every problem, cause, fix and lesson, numbered |
+| [`docs/runbooks/`](docs/runbooks) | Step-by-step procedures: HA control plane, blog and tunnel, monitoring |
+| [`docs/architecture.md`](docs/architecture.md) | Network, cluster, access and failure diagrams |
+| [`scripts/ha/`](scripts/ha) | kubeadm HA bring-up and failover test |
+| [`k8s/`](k8s) | Manifests: blog, cloudflared, monitoring values |
+| [`blog/`](blog) | Hugo site and container image |
+| [`.github/workflows/`](.github/workflows) | Image build with Trivy gate, uptime check |
+| `ansible/`, `terraform/` | Legacy, from the earlier k3s design |
 
 ## Quick start (HA)
 
@@ -52,7 +71,8 @@ bash scripts/ha/40-verify.sh && bash scripts/ha/50-failover-test.sh
 
 ## Known limitations
 
-- Power is a single point of failure for all three nodes.
+- Power is a single point of failure for all three nodes until the UPS arrives.
+- Today only k3s-1 runs the control plane: rebooting it takes the API down, and the site with it if cluster DNS is there ([build log](docs/build-log.md) #43–44).
 - One switch, one router, one house: no site-level resilience.
 - The EliteBook is the weakest node. Taint it if it struggles.
 - `k3s-3` has 8 GB until the SO-DIMM goes in; a control plane uses ~1.5–2 GB of it.
@@ -60,4 +80,4 @@ bash scripts/ha/40-verify.sh && bash scripts/ha/50-failover-test.sh
 
 ## Decision log
 
-See [docs/decisions](docs/decisions). Each entry has four parts: Problem, Decision, Alternatives rejected, Risk.
+See [docs/decisions](docs/decisions). Each ADR has four parts: problem, decision, alternatives rejected, risk.

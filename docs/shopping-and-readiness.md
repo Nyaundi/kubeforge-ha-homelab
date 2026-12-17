@@ -1,5 +1,7 @@
 # Shopping list and readiness checklist
 
+> **Historical.** Pre-purchase plan from December 2026, kept for the record. What was actually bought is in [ADR 0005](decisions/0005-hardware-purchase-and-network.md); what happened is in the [build log](build-log.md). The cluster now runs kubeadm, not k3s ([ADR 0010](decisions/0010-kubeadm-over-k3s.md)).
+
 Plan: 3-node HA k3s cluster. Node 1 is the existing HP EliteBook 840 G5 (i7-8650U, 16 GB, 477 GB SSD). Nodes 2 and 3 are two new Lenovo ThinkCentre M720q Tiny units. The MacBook is the workstation only.
 
 ## 1. What to ask for at the shop (M720q spec)
@@ -70,7 +72,7 @@ Inspect in person. Never pay in advance.
 - [ ] Router admin login known. Decide IP plan (for example `.11`, `.12`, `.13`)
 - [ ] Tailscale account created
 - [ ] SSH key generated on the Mac
-- [ ] Decision logs 0001 to 0004 drafted in your own words
+- [x] Decision logs 0001 to 0004 written
 
 ## 5. Build order
 

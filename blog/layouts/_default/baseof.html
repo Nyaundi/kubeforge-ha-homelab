@@ -8,7 +8,12 @@
   <meta property="og:title" content="{{ .Title }}">
   <meta property="og:type" content="{{ if .IsPage }}article{{ else }}website{{ end }}">
   <meta property="og:url" content="{{ .Permalink }}">
+  <meta property="og:description" content="{{ with .Description }}{{ . }}{{ else }}{{ site.Params.description }}{{ end }}">
+  <meta property="og:site_name" content="{{ site.Title }}">
+  <meta name="author" content="{{ site.Params.author }}">
+  {{ with .Params.tags }}<meta name="keywords" content="{{ delimit . ", " }}">{{ end }}
   <meta name="twitter:card" content="summary">
+  {{ if .IsPage }}<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "BlogPosting" "headline" .Title "description" .Description "datePublished" (.Date.Format "2006-01-02") "dateModified" (.Lastmod.Format "2006-01-02") "author" (dict "@type" "Person" "name" site.Params.author "url" "https://github.com/Nyaundi") "mainEntityOfPage" .Permalink | jsonify | safeJS }}</script>{{ end }}
   <link rel="canonical" href="{{ .Permalink }}">
   <link rel="stylesheet" href="{{ "css/style.css" | relURL }}">
   {{ with .OutputFormats.Get "rss" }}<link rel="alternate" type="application/rss+xml" href="{{ .RelPermalink }}" title="{{ site.Title }}">{{ end }}

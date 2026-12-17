@@ -1,11 +1,12 @@
 baseURL = "https://kenyakart.co.ke/"
 languageCode = "en"
-title = "KubeForge"
+title = "KubeForge: HA Kubernetes homelab"
 enableRobotsTXT = true
 
 [params]
   description = "Building a power-cut-tolerant, 3-node HA Kubernetes homelab in Nairobi. What broke, why, and how I fixed it."
   author = "James Rayan"
+  role = "Platform & DevOps engineer"
   github = "https://github.com/Nyaundi/kubeforge-ha-homelab"
 
 [markup.goldmark.renderer]

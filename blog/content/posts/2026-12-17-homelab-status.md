@@ -1,9 +1,9 @@
 ---
-title: "Building a power-cut-tolerant Kubernetes homelab in Nairobi: where it stands"
+title: "HA Kubernetes homelab in Nairobi: kubeadm, etcd and 31 problems so far"
 slug: "homelab-status-december-2026"
 date: 2026-12-17
-description: "Three second-hand machines, kubeadm, and 31 problems so far. What's running, what broke, and what comes next."
-tags: ["homelab", "kubernetes", "kubeadm", "build-log"]
+description: "Building a power-cut-tolerant, highly available Kubernetes cluster with kubeadm, stacked etcd and kube-vip on three second-hand machines. Every bug, its fix, and the HA plan."
+tags: ["homelab", "kubernetes", "kubeadm", "etcd", "kube-vip", "high availability", "platform engineering", "devops"]
 ---
 
 In Nairobi a power cut isn't an edge case, it's a weekly event. That makes it a good test bed: if my cluster survives losing a node with no warning, it's actually highly available, not just highly available on paper.

@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [namespace.yaml, deployment.yaml]
+images:
+  - name: ghcr.io/nyaundi/kubeforge-blog
+    # Immutable tag from the blog-image workflow run summary. Replace after the first build on main.
+    newTag: sha-REPLACE_WITH_COMMIT_SHA

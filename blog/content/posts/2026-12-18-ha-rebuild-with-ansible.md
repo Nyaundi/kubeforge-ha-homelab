@@ -1,9 +1,9 @@
 ---
-title: "I rebuilt my homelab as 3-node HA Kubernetes with Ansible (my first playbook)"
+title: "Release 1: HA Kubernetes homelab with Ansible, Argo CD GitOps and a real failover"
 slug: "ha-kubernetes-rebuild-with-ansible"
 date: 2026-12-18
-description: "From one control plane to three: kubeadm, stacked etcd and kube-vip, rebuilt from scratch with Ansible. Two bugs in my first playbook, one outage that strangers on X reported before I noticed, and what fixed it."
-tags: ["homelab", "kubernetes", "ansible", "kubeadm", "etcd", "kube-vip", "high availability", "infrastructure as code", "platform engineering", "devops"]
+description: "Release 1 of my Kubernetes homelab in Nairobi: 3-node high availability with kubeadm, etcd and kube-vip, built with Ansible, deployed with Argo CD GitOps, Longhorn and CloudNativePG. A node lost power and the site stayed up."
+tags: ["kubernetes", "homelab", "kubernetes homelab", "gitops", "argo cd", "ansible", "platform engineering", "devops", "high availability", "self-hosted", "longhorn", "cloudnativepg", "kubeadm", "etcd", "infrastructure as code"]
 ---
 
 Yesterday my blog went down for four minutes. Two people on X told me before I knew.
@@ -48,6 +48,38 @@ The reset playbook refuses to run without `-e confirm_reset=wipe-cluster`. A pla
 
 The CoreDNS problem also came back: on the fresh cluster, the scheduler put both pods on k3s-1 again. Restarting them moves them by luck. A **topology spread constraint** (`maxSkew: 1` per hostname) guarantees they land on different nodes, and it's a task in the playbook now.
 
+## Release 1: GitOps, storage and apps
+
+After the rebuild I stopped pushing changes from my laptop. **Argo CD** now runs the cluster from the Git repo as an app of apps: one root app creates 13 more, and a manual `kubectl edit` gets reverted.
+
+What it deploys:
+
+- **Longhorn** for storage that survives a node loss. Databases use a 1-replica class, because **CloudNativePG** already replicates Postgres.
+- **MetalLB** and **Traefik** on a LAN IP. Ingress-NGINX was retired this year, so Traefik replaces it.
+- **Sealed Secrets**, so only encrypted values live in Git.
+- Self-hosted apps, all private on my home network: **Homepage**, **Linkding**, **Miniflux** and **Wallabag**.
+
+Three things broke on the way:
+
+- **MetalLB announced nothing.** kubeadm labels every control plane "exclude from load balancers", and all three of my nodes are control planes.
+- **Wallabag never created its tables.** The image only does that with a Postgres superuser, and CloudNativePG had already created the database.
+- **Homepage failed its health checks.** The probe used the pod IP, and Homepage only accepts its own hostname.
+
+## The failover test I didn't plan
+
+Halfway through, the laptop node lost power. Its battery reads 0%, so when the charger blinked, it died instantly.
+
+Nobody had to do anything:
+
+- the API's virtual IP moved to another node
+- etcd kept quorum with 2 of 3 members
+- the blog and the tunnel moved to the surviving nodes
+- **the site returned 200 the whole time**
+
+When I plugged the laptop back in, it rejoined by itself.
+
+That was the whole point of the project. It also proved my "laptop battery is a built-in UPS" idea wrong, which is now in the build log too.
+
 ## Where it stands
 
 Verified after the run:
@@ -60,7 +92,7 @@ Verified after the run:
 
 From init to the third node Ready took about 6 minutes.
 
-**Not proven yet:** that it survives losing a node. That's the failover drill: pull the power on the node holding the VIP and watch the API and the site. It's next, and I'll publish the result whether it passes or not.
+**Proven since:** it survives losing a node (above). Next I'll pull the plug on purpose, on camera.
 
 Also still open:
 
@@ -68,4 +100,4 @@ Also still open:
 - turning on control-plane metrics in Prometheus
 - rotating a token I shouldn't have pasted into a chat
 
-The playbooks, the build log (now 53 entries) and every decision record are public: [github.com/Nyaundi/kubeforge-ha-homelab](https://github.com/Nyaundi/kubeforge-ha-homelab).
+The playbooks, the GitOps tree, the build log (now 59 entries) and every decision record are public: [github.com/Nyaundi/kubeforge-ha-homelab](https://github.com/Nyaundi/kubeforge-ha-homelab).

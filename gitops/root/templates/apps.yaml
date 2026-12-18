@@ -1,0 +1,15 @@
+{{- $v := .Values }}
+{{- range $app := list "homepage" "linkding" "miniflux" "wallabag" }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $app }}
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "1" }
+spec:
+  project: default
+  source: { repoURL: {{ $v.repoURL }}, targetRevision: {{ $v.revision }}, path: gitops/apps/{{ $app }} }
+  destination: { server: https://kubernetes.default.svc, namespace: {{ $app }} }
+  {{- include "app.sync" $ | nindent 2 }}
+{{- end }}

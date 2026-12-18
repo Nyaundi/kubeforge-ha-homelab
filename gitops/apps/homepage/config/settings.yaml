@@ -1,0 +1,7 @@
+title: KubeForge
+theme: dark
+color: slate
+headerStyle: clean
+layout:
+  Platform: { style: row, columns: 4 }
+  Apps: { style: row, columns: 4 }

@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: homepage, labels: { app: homepage } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: homepage } }
+  template:
+    metadata: { labels: { app: homepage } }
+    spec:
+      serviceAccountName: homepage
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        # Homepage writes logs next to its config, so copy the read-only ConfigMap into a writable dir.
+        - name: copy-config
+          image: ghcr.io/gethomepage/homepage:v2.10.0
+          command: [sh, -c, "cp /config-ro/*.yaml /app/config/"]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: config-ro, mountPath: /config-ro }
+            - { name: config, mountPath: /app/config }
+      containers:
+        - name: homepage
+          image: ghcr.io/gethomepage/homepage:v2.10.0
+          ports: [{ name: http, containerPort: 3000 }]
+          env:
+            - { name: HOMEPAGE_ALLOWED_HOSTS, value: "home.lab.njsafaris.com" }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 20m, memory: 128Mi }
+            limits: { memory: 384Mi }
+          readinessProbe: { httpGet: { path: /api/healthcheck, port: http, httpHeaders: [{ name: Host, value: home.lab.njsafaris.com }] }, periodSeconds: 10 }
+          volumeMounts:
+            - { name: config, mountPath: /app/config }
+            - { name: cache, mountPath: /app/.next/cache }
+      volumes:
+        - { name: config-ro, configMap: { name: homepage-config } }
+        - { name: config, emptyDir: {} }
+        - { name: cache, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: homepage }
+spec:
+  selector: { app: homepage }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: homepage }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: home.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: homepage, port: { name: http } } } }]

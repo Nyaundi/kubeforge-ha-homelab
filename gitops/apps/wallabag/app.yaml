@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: wallabag-images }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: wallabag, labels: { app: wallabag } }
+spec:
+  replicas: 1                     # article images on an RWO volume
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: wallabag } }
+  template:
+    metadata: { labels: { app: wallabag } }
+    spec:
+      securityContext: { seccompProfile: { type: RuntimeDefault } }
+      initContainers:
+        # Create the schema once, guarded: wallabag:install on an existing schema would reset it.
+        # The image's POPULATE_DATABASE only works with a Postgres superuser and a database that
+        # doesn't exist yet; CloudNativePG creates the database, so it never runs (build-log #57).
+        - name: install
+          image: wallabag/wallabag:2.6.19
+          command:
+            - sh
+            - -ec
+            - |
+              cd /var/www/wallabag
+              envsubst < /etc/wallabag/parameters.template.yml > app/config/parameters.yml
+              until nc -z "$SYMFONY__ENV__DATABASE_HOST" "$SYMFONY__ENV__DATABASE_PORT"; do echo waiting for postgres; sleep 2; done
+              export PGPASSWORD="$SYMFONY__ENV__DATABASE_PASSWORD"
+              present=$(psql -h "$SYMFONY__ENV__DATABASE_HOST" -U "$SYMFONY__ENV__DATABASE_USER" -d "$SYMFONY__ENV__DATABASE_NAME" \
+                -tAc "select to_regclass('public.wallabag_internal_setting') is not null")
+              if [ "$present" = "t" ]; then
+                echo "schema present, skipping install"
+              else
+                echo "no schema, installing"
+                su -c "php bin/console wallabag:install --env=prod -n" -s /bin/sh nobody
+              fi
+          env: &wallabag-env
+            - { name: SYMFONY__ENV__DOMAIN_NAME, value: "http://wallabag.lab.njsafaris.com" }
+            - { name: SYMFONY__ENV__DATABASE_DRIVER, value: pdo_pgsql }
+            - { name: SYMFONY__ENV__DATABASE_HOST, value: wallabag-db-rw }
+            - { name: SYMFONY__ENV__DATABASE_PORT, value: "5432" }
+            - { name: SYMFONY__ENV__DATABASE_NAME, value: wallabag }
+            - name: SYMFONY__ENV__DATABASE_USER
+              valueFrom: { secretKeyRef: { name: wallabag-db-app, key: username } }
+            - name: SYMFONY__ENV__DATABASE_PASSWORD
+              valueFrom: { secretKeyRef: { name: wallabag-db-app, key: password } }
+            - { name: SYMFONY__ENV__FOSUSER_REGISTRATION, value: "false" }
+            - { name: POPULATE_DATABASE, value: "False" }
+          envFrom: &wallabag-envfrom [{ secretRef: { name: wallabag-secret } }]   # SYMFONY__ENV__SECRET
+          securityContext: { allowPrivilegeEscalation: false }
+      containers:
+        - name: wallabag
+          image: wallabag/wallabag:2.6.19
+          ports: [{ name: http, containerPort: 80 }]
+          env: *wallabag-env
+          envFrom: *wallabag-envfrom
+          securityContext: { allowPrivilegeEscalation: false }
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 768Mi }
+          readinessProbe: { httpGet: { path: /login, port: http }, periodSeconds: 15, timeoutSeconds: 5 }
+          volumeMounts: [{ name: images, mountPath: /var/www/wallabag/web/assets/images }]
+      volumes: [{ name: images, persistentVolumeClaim: { claimName: wallabag-images } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: wallabag }
+spec:
+  selector: { app: wallabag }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: wallabag }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: wallabag.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: wallabag, port: { name: http } } } }]

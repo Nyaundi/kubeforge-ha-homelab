@@ -1,0 +1,38 @@
+- Apps:
+    - Linkding:
+        href: http://linkding.lab.njsafaris.com
+        description: Bookmarks
+        icon: linkding.png
+        siteMonitor: http://linkding.linkding.svc
+    - Miniflux:
+        href: http://miniflux.lab.njsafaris.com
+        description: RSS reader
+        icon: miniflux.png
+        siteMonitor: http://miniflux.miniflux.svc
+    - Wallabag:
+        href: http://wallabag.lab.njsafaris.com
+        description: Read later
+        icon: wallabag.png
+        siteMonitor: http://wallabag.wallabag.svc
+    - Blog:
+        href: https://njsafaris.com
+        description: njsafaris.com (public)
+        icon: hugo.png
+        siteMonitor: https://njsafaris.com
+- Platform:
+    - Argo CD:
+        href: http://argocd.lab.njsafaris.com
+        description: GitOps
+        icon: argo-cd.png
+    - Longhorn:
+        href: http://longhorn.lab.njsafaris.com
+        description: Storage
+        icon: longhorn.png
+    - Grafana:
+        href: http://grafana.lab.njsafaris.com
+        description: Metrics, logs, visitors
+        icon: grafana.png
+    - GitHub:
+        href: https://github.com/Nyaundi/kubeforge-ha-homelab
+        description: Source of truth
+        icon: github.png

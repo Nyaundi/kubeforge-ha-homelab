@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kubeforge-root
+description: App of apps. One Argo CD Application per platform component and app (ADR 0014).
+type: application
+version: 0.1.0

@@ -37,7 +37,9 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 - [x] 3 control planes behind kube-vip VIP `192.168.1.10`, stacked etcd, built with Ansible in [`ansible/`](ansible) ([build log](docs/build-log.md) #48–53)
 - [ ] Failover test passed (one node down, API and site stay up)
 - [ ] UPS with clean shutdown (NUT), off-node etcd backups
-- [ ] Tailscale, Argo CD, apps ([roadmap](docs/apps-roadmap.md))
+- [x] GitOps with Argo CD, Longhorn storage, Traefik + MetalLB, CloudNativePG; apps: Homepage, Linkding, Miniflux, Wallabag ([runbook](docs/runbooks/apps-and-gitops.md), ADRs 0014–0016)
+- [x] Unplanned failover: k3s-1 lost power, site stayed up ([build log](docs/build-log.md) #55)
+- [ ] TLS on `*.lab`, Tailscale, off-cluster backups ([roadmap](docs/apps-roadmap.md))
 - [x] Ansible rewritten for kubeadm HA
 - [ ] Replace legacy k3s Terraform
 
@@ -50,6 +52,7 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 | [`docs/runbooks/`](docs/runbooks) | Step-by-step procedures: HA control plane, blog and tunnel, monitoring |
 | [`docs/architecture.md`](docs/architecture.md) | Network, cluster, access and failure diagrams |
 | [`scripts/ha/`](scripts/ha) | kubeadm HA bring-up and failover test |
+| [`gitops/`](gitops) | Argo CD app of apps: platform (Longhorn, MetalLB, Traefik, CNPG, Sealed Secrets) and apps |
 | [`k8s/`](k8s) | Manifests: blog, cloudflared, monitoring values |
 | [`blog/`](blog) | Hugo site and container image |
 | [`.github/workflows/`](.github/workflows) | Image build with Trivy gate, uptime check |

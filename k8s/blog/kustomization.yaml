@@ -4,4 +4,4 @@ resources: [namespace.yaml, deployment.yaml]
 images:
   - name: ghcr.io/nyaundi/kubeforge-blog
     # Immutable tag from the blog-image workflow run summary (bump per blog release).
-    newTag: sha-af5b4da601992819aa7cdb35b5565964267caddd
+    newTag: sha-6ca5e0885d44943298f1416c0d0dcc9aca85aa94

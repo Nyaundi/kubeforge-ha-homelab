@@ -29,6 +29,12 @@ spec:
     repoURL: {{ $v.charts.metallb.repo }}
     chart: {{ $v.charts.metallb.chart }}
     targetRevision: {{ $v.charts.metallb.version }}
+    helm:
+      valuesObject:
+        # kubeadm labels every control plane exclude-from-external-load-balancers, and all 3
+        # nodes are control planes, so without this no node announces the IPs (build-log #58).
+        speaker: { ignoreExcludeLB: true }
+        frrk8s: { enabled: false }   # L2 only; FRR is for BGP
   destination: { server: https://kubernetes.default.svc, namespace: metallb-system }
   ignoreDifferences:
     - group: apiextensions.k8s.io

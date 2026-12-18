@@ -17,11 +17,23 @@ spec:
     metadata: { labels: { app: wallabag } }
     spec:
       securityContext: { seccompProfile: { type: RuntimeDefault } }
-      containers:
-        - name: wallabag
+      initContainers:
+        # Create the schema once. Guarded, because wallabag:install on an existing DB resets it.
+        # Replaces POPULATE_DATABASE, which gives up if Postgres isn't ready yet (build-log #57).
+        - name: install
           image: wallabag/wallabag:2.6.19
-          ports: [{ name: http, containerPort: 80 }]
-          env:
+          command:
+            - sh
+            - -c
+            - |
+              cd /var/www/wallabag
+              until php bin/console doctrine:query:sql "select 1" --env=prod >/dev/null 2>&1; do echo waiting for postgres; sleep 5; done
+              if php bin/console doctrine:query:sql "select 1 from wallabag_internal_setting limit 1" --env=prod >/dev/null 2>&1; then
+                echo "schema present, skipping install"
+              else
+                php bin/console wallabag:install --env=prod --no-interaction
+              fi
+          env: &wallabag-env
             - { name: SYMFONY__ENV__DOMAIN_NAME, value: "http://wallabag.lab.njsafaris.com" }
             - { name: SYMFONY__ENV__DATABASE_DRIVER, value: pdo_pgsql }
             - { name: SYMFONY__ENV__DATABASE_HOST, value: wallabag-db-rw }
@@ -32,8 +44,15 @@ spec:
             - name: SYMFONY__ENV__DATABASE_PASSWORD
               valueFrom: { secretKeyRef: { name: wallabag-db-app, key: password } }
             - { name: SYMFONY__ENV__FOSUSER_REGISTRATION, value: "false" }
-            - { name: POPULATE_DATABASE, value: "True" }
-          envFrom: [{ secretRef: { name: wallabag-secret } }]   # SYMFONY__ENV__SECRET
+            - { name: POPULATE_DATABASE, value: "False" }
+          envFrom: &wallabag-envfrom [{ secretRef: { name: wallabag-secret } }]   # SYMFONY__ENV__SECRET
+          securityContext: { allowPrivilegeEscalation: false }
+      containers:
+        - name: wallabag
+          image: wallabag/wallabag:2.6.19
+          ports: [{ name: http, containerPort: 80 }]
+          env: *wallabag-env
+          envFrom: *wallabag-envfrom
           securityContext: { allowPrivilegeEscalation: false }
           resources:
             requests: { cpu: 50m, memory: 192Mi }

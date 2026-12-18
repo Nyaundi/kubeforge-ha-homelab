@@ -1,0 +1,158 @@
+---
+# Every node: kernel, containerd, kubeadm packages. Idempotent. Encodes build-log #15-18, #26-31.
+- name: Prepare nodes for kubeadm
+  hosts: control_plane
+  tasks:
+    - name: Swap off now
+      ansible.builtin.command: swapoff -a
+      changed_when: false
+
+    - name: Swap off in fstab
+      ansible.builtin.replace:
+        path: /etc/fstab
+        regexp: '^([^#].*\sswap\s.*)$'
+        replace: '# \1'
+
+    - name: Remove swap file
+      ansible.builtin.file: { path: /swap.img, state: absent }
+
+    - name: Hostname resolves to the LAN IP, not 127.0.1.1 (#29)
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^127\.0\.1\.1\s'
+        state: absent
+
+    - name: Cluster hosts in /etc/hosts
+      ansible.builtin.blockinfile:
+        path: /etc/hosts
+        marker: "# {mark} kubeforge nodes"
+        block: |
+          {% for h in groups['control_plane'] %}
+          {{ hostvars[h].ansible_host }}	{{ h }}
+          {% endfor %}
+
+    - name: Kernel modules
+      community.general.modprobe: { name: "{{ item }}", state: present, persistent: present }
+      loop: [overlay, br_netfilter]
+
+    - name: sysctl for Kubernetes (#18)
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: "1"
+        sysctl_file: /etc/sysctl.d/k8s.conf
+        reload: true
+      loop:
+        - net.bridge.bridge-nf-call-iptables
+        - net.bridge.bridge-nf-call-ip6tables
+        - net.ipv4.ip_forward
+
+    - name: Base packages
+      ansible.builtin.apt:
+        name: [apt-transport-https, ca-certificates, curl, gpg, jq]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Check for Docker's containerd.io (k3s-1, #31)
+      ansible.builtin.command: dpkg -s containerd.io
+      register: containerd_io
+      changed_when: false
+      failed_when: false
+
+    - name: Ubuntu containerd when Docker's is absent
+      ansible.builtin.apt: { name: containerd }
+      when: containerd_io.rc != 0
+
+    - name: Read current containerd config
+      ansible.builtin.stat: { path: /etc/containerd/config.toml }
+      register: ctd_conf
+
+    - name: Check containerd config has CRI on and systemd cgroups (#15)
+      ansible.builtin.shell: |
+        grep -q 'SystemdCgroup = true' /etc/containerd/config.toml &&
+        ! grep -q '^disabled_plugins = \["cri"\]' /etc/containerd/config.toml
+      register: ctd_ok
+      changed_when: false
+      failed_when: false
+      when: ctd_conf.stat.exists
+
+    - name: Write default containerd config with CRI on and systemd cgroups
+      ansible.builtin.shell: |
+        set -euo pipefail
+        mkdir -p /etc/containerd
+        [ -f /etc/containerd/config.toml ] && cp /etc/containerd/config.toml /etc/containerd/config.toml.bak.$(date +%s)
+        containerd config default > /etc/containerd/config.toml
+        sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+        sed -i 's/^disabled_plugins = \["cri"\]/disabled_plugins = []/' /etc/containerd/config.toml
+        grep -q 'SystemdCgroup = true' /etc/containerd/config.toml
+      args: { executable: /bin/bash }
+      when: not ctd_conf.stat.exists or ctd_ok.rc != 0
+      notify: Restart containerd
+
+    - name: crictl uses containerd
+      ansible.builtin.copy:
+        dest: /etc/crictl.yaml
+        mode: "0644"
+        content: |
+          runtime-endpoint: unix:///run/containerd/containerd.sock
+          image-endpoint: unix:///run/containerd/containerd.sock
+
+    - name: Kubernetes apt key (#17)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        mkdir -p /etc/apt/keyrings
+        curl -fsSL https://pkgs.k8s.io/core:/stable:/{{ k8s_minor }}/deb/Release.key | gpg --dearmor --yes -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+      args:
+        executable: /bin/bash
+        creates: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+
+    - name: Kubernetes apt repo
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/kubernetes.list
+        mode: "0644"
+        content: "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/{{ k8s_minor }}/deb/ /\n"
+
+    - name: Unhold kubelet/kubeadm/kubectl for install
+      ansible.builtin.dpkg_selections: { name: "{{ item }}", selection: install }
+      loop: [kubelet, kubeadm, kubectl]
+      failed_when: false
+
+    - name: kubelet, kubeadm, kubectl {{ k8s_version }}
+      ansible.builtin.apt:
+        name: ["kubelet={{ k8s_version[1:] }}-*", "kubeadm={{ k8s_version[1:] }}-*", "kubectl={{ k8s_version[1:] }}-*"]
+        update_cache: true
+        allow_change_held_packages: true
+
+    - name: Hold Kubernetes packages
+      ansible.builtin.dpkg_selections: { name: "{{ item }}", selection: hold }
+      loop: [kubelet, kubeadm, kubectl]
+
+    - name: Remove hand-installed kubectl that shadows the apt one (#31)
+      ansible.builtin.file: { path: /usr/local/bin/kubectl, state: absent }
+
+    - name: kubelet advertises the LAN IP
+      ansible.builtin.copy:
+        dest: /etc/default/kubelet
+        mode: "0644"
+        content: "KUBELET_EXTRA_ARGS=--node-ip={{ ansible_host }}\n"
+
+    - name: containerd and kubelet enabled
+      ansible.builtin.systemd: { name: "{{ item }}", enabled: true, state: started }
+      loop: [containerd, kubelet]
+      failed_when: false   # kubelet crash-loops until kubeadm init/join; that is expected
+
+  handlers:
+    - name: Restart containerd
+      ansible.builtin.systemd: { name: containerd, state: restarted }
+
+- name: Laptop nodes never sleep
+  hosts: laptops
+  tasks:
+    - name: Mask sleep targets
+      ansible.builtin.systemd: { name: "{{ item }}", masked: true }
+      loop: [sleep.target, suspend.target, hibernate.target, hybrid-sleep.target]
+    - name: Ignore lid close
+      ansible.builtin.lineinfile:
+        path: /etc/systemd/logind.conf
+        regexp: "^#?{{ item }}="
+        line: "{{ item }}=ignore"
+      loop: [HandleLidSwitch, HandleLidSwitchExternalPower]

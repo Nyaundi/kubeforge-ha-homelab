@@ -1,0 +1,46 @@
+# Rendered by playbooks/20-control-plane.yml on the init node.
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: {{ ansible_host }}
+  bindPort: {{ api_port }}
+nodeRegistration:
+  criSocket: unix:///run/containerd/containerd.sock
+  taints: []        # 3 control planes and no workers: every node runs workloads
+  kubeletExtraArgs:
+    - name: node-ip
+      value: {{ ansible_host }}
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+kubernetesVersion: {{ k8s_version }}
+controlPlaneEndpoint: "{{ api_vip }}:{{ api_port }}"
+networking:
+  podSubnet: {{ pod_cidr }}       # build-log #16
+  serviceSubnet: {{ svc_cidr }}
+apiServer:
+  certSANs:
+    - {{ api_vip }}
+{% for h in groups['control_plane'] %}
+    - {{ hostvars[h].ansible_host }}
+    - {{ h }}
+{% endfor %}
+# Metrics on the node IP so Prometheus can scrape them (LAN only).
+controllerManager:
+  extraArgs:
+    - { name: bind-address, value: 0.0.0.0 }
+scheduler:
+  extraArgs:
+    - { name: bind-address, value: 0.0.0.0 }
+etcd:
+  local:
+    extraArgs:
+      - { name: listen-metrics-urls, value: "http://0.0.0.0:2381" }
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd
+---
+apiVersion: kubeproxy.config.k8s.io/v1alpha1
+kind: KubeProxyConfiguration
+metricsBindAddress: 0.0.0.0:10249

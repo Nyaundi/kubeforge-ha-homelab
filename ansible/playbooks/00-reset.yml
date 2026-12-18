@@ -1,0 +1,46 @@
+---
+# DESTRUCTIVE: wipes kubeadm, etcd and CNI state on the targeted nodes.
+# Every workload and Secret on the cluster is lost. Back up first (runbook).
+# Usage: ansible-playbook playbooks/00-reset.yml -K -e confirm_reset=wipe-cluster [-l k3s-3]
+- name: Reset Kubernetes state
+  hosts: control_plane
+  serial: 1
+  tasks:
+    - name: Refuse without explicit confirmation
+      ansible.builtin.assert:
+        that: confirm_reset | default('') == 'wipe-cluster'
+        fail_msg: "Pass -e confirm_reset=wipe-cluster to reset {{ inventory_hostname }}"
+
+    - name: kubeadm reset
+      ansible.builtin.command: kubeadm reset -f
+      register: reset
+      changed_when: true
+      failed_when: false   # kubeadm may be absent on a fresh node
+
+    - name: Remove leftover state
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/cni/net.d
+        - /var/lib/etcd
+        - /etc/kubernetes/manifests/kube-vip.yaml
+        - /root/.kube
+        - "/home/{{ ansible_user }}/.kube"
+
+    - name: Remove CNI interfaces
+      ansible.builtin.command: "ip link delete {{ item }}"
+      loop: [cni0, flannel.1]
+      register: link
+      changed_when: link.rc == 0
+      failed_when: false
+
+    - name: Flush iptables
+      ansible.builtin.shell: iptables -F && iptables -t nat -F && iptables -t mangle -F && iptables -X
+      changed_when: true
+
+    - name: Release the VIP if this node held it
+      ansible.builtin.command: "ip addr del {{ api_vip }}/32 dev {{ ansible_default_ipv4.interface }}"
+      register: vip
+      changed_when: vip.rc == 0
+      failed_when: false

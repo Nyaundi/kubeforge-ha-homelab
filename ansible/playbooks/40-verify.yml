@@ -1,0 +1,45 @@
+---
+# Read-only checks from the Mac. Failover drill stays manual: scripts/ha/50-failover-test.sh
+- name: Verify HA cluster and site
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  environment:
+    KUBECONFIG: "{{ local_kubeconfig | expanduser }}"
+  tasks:
+    - name: API answers on the VIP
+      ansible.builtin.uri:
+        url: "https://{{ api_vip }}:{{ api_port }}/livez"
+        validate_certs: false
+        status_code: [200, 401, 403]
+
+    - name: Three control-plane nodes Ready
+      ansible.builtin.shell: |
+        set -euo pipefail
+        kubectl get nodes -l node-role.kubernetes.io/control-plane -o json \
+        | jq '[.items[] | select(.status.conditions[] | select(.type=="Ready" and .status=="True"))] | length'
+      args: { executable: /bin/bash }
+      register: ready
+      changed_when: false
+      failed_when: ready.stdout | int != 3
+
+    - name: Three etcd members
+      ansible.builtin.command: kubectl -n kube-system get pods -l component=etcd -o name
+      register: etcd
+      changed_when: false
+      failed_when: etcd.stdout_lines | length != 3
+
+    - name: kube-vip on every node
+      ansible.builtin.shell: kubectl -n kube-system get pods -o name | grep -c kube-vip
+      register: kvip
+      changed_when: false
+      failed_when: kvip.stdout | int != 3
+
+    - name: Site returns 200
+      ansible.builtin.uri:
+        url: "https://njsafaris.com/"
+      register: site
+      retries: 12
+      delay: 10
+      until: site.status == 200

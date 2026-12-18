@@ -1,5 +1,18 @@
 # Runbook: 3-node HA control plane (kubeadm, stacked etcd, kube-vip)
 
+> **Preferred path: Ansible.** [`ansible/`](../../ansible) automates every step below (`00-reset.yml`, then `site.yml`). The manual scripts stay as a reference and for debugging a single step.
+
+## Ansible rebuild checklist
+
+1. Backups: tunnel token in `~/.config/kubeforge/tunnel-token` (mode 600). Everything else is in Git. Prometheus and Loki data is lost (emptyDir).
+2. Free the VIP: `ping -c2 192.168.1.10` must get no reply (the TV was moved off it to `.30`).
+3. `ansible-playbook playbooks/10-node-prep.yml -K --check --diff` and read the diff.
+4. `ansible-playbook playbooks/00-reset.yml -K -e confirm_reset=wipe-cluster`. The site goes down here.
+5. `ansible-playbook site.yml -K -e tunnel_token_file=~/.config/kubeforge/tunnel-token`.
+6. `40-verify.yml` runs last. Then the failover drill: `bash scripts/ha/50-failover-test.sh`.
+7. Log results in the build log.
+
+
 Target: all three nodes run etcd + API server + controller-manager + scheduler. kube-vip (static pod, ARP, leader election) holds `192.168.1.10:6443`. Lose any one node and the cluster keeps working.
 
 | Node | IP | NIC | Role |

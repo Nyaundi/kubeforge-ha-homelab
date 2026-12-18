@@ -1,3 +1,7 @@
 ---
-- import_playbook: playbooks/01-os-prep.yml
-- import_playbook: playbooks/02-k3s.yml
+# Full build: node prep, HA control plane, then platform workloads.
+# Reset is never part of site.yml: run playbooks/00-reset.yml on purpose.
+- import_playbook: playbooks/10-node-prep.yml
+- import_playbook: playbooks/20-control-plane.yml
+- import_playbook: playbooks/30-platform.yml
+- import_playbook: playbooks/40-verify.yml

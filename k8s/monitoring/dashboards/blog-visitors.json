@@ -2,8 +2,9 @@
  "title": "Blog visitors",
  "uid": "blog-visitors",
  "schemaVersion": 39,
+ "editable": true,
  "time": {
-  "from": "now-24h",
+  "from": "now-7d",
   "to": "now"
  },
  "refresh": "1m",
@@ -11,10 +12,12 @@
   "blog",
   "loki"
  ],
+ "timezone": "browser",
  "panels": [
   {
    "id": 1,
    "title": "Page views",
+   "description": "Pages opened by people (assets, scanners and bots excluded). Estimate.",
    "type": "stat",
    "datasource": {
     "type": "loki",
@@ -37,7 +40,11 @@
      }
     }
    ],
-   "options": {},
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value"
+   },
    "fieldConfig": {
     "defaults": {},
     "overrides": []
@@ -45,7 +52,8 @@
   },
   {
    "id": 2,
-   "title": "Unique visitors (by IP)",
+   "title": "Visitors",
+   "description": "Distinct visitor IPs. Several people behind one IP count once.",
    "type": "stat",
    "datasource": {
     "type": "loki",
@@ -68,7 +76,11 @@
      }
     }
    ],
-   "options": {},
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value"
+   },
    "fieldConfig": {
     "defaults": {},
     "overrides": []
@@ -76,7 +88,8 @@
   },
   {
    "id": 3,
-   "title": "Bot / scanner requests",
+   "title": "Countries",
+   "description": "",
    "type": "stat",
    "datasource": {
     "type": "loki",
@@ -91,7 +104,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | ua=~`(?i).*(bot|crawl|spider|slurp|wordpress|curl|wget|python|go-http|scan|headless).*` [$__range]))",
+     "expr": "count(sum by (country) (count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | status=~\"2..|304\" | path!~`.*\\.(css|js|ico|png|jpg|svg|xml|txt|php|env)(\\?.*)?$` | path!~`/(wp-|xmlrpc|\\.git|admin).*` | ua!~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` | country!=\"\" [$__range])))",
      "queryType": "instant",
      "datasource": {
       "type": "loki",
@@ -99,7 +112,11 @@
      }
     }
    ],
-   "options": {},
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value"
+   },
    "fieldConfig": {
     "defaults": {},
     "overrides": []
@@ -107,7 +124,8 @@
   },
   {
    "id": 4,
-   "title": "Errors (5xx)",
+   "title": "Bot / scanner requests",
+   "description": "",
    "type": "stat",
    "datasource": {
     "type": "loki",
@@ -122,7 +140,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | status=~\"5..\" [$__range])) or vector(0)",
+     "expr": "sum(count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | ua=~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` [$__range]))",
      "queryType": "instant",
      "datasource": {
       "type": "loki",
@@ -130,7 +148,11 @@
      }
     }
    ],
-   "options": {},
+   "options": {
+    "colorMode": "value",
+    "graphMode": "none",
+    "textMode": "value"
+   },
    "fieldConfig": {
     "defaults": {},
     "overrides": []
@@ -139,6 +161,7 @@
   {
    "id": 5,
    "title": "Page views over time",
+   "description": "",
    "type": "timeseries",
    "datasource": {
     "type": "loki",
@@ -148,7 +171,7 @@
     "x": 0,
     "y": 4,
     "w": 24,
-    "h": 8
+    "h": 7
    },
    "targets": [
     {
@@ -158,48 +181,50 @@
      "datasource": {
       "type": "loki",
       "uid": "loki"
-     },
-     "legendFormat": "views"
+     }
     }
    ],
    "options": {},
    "fieldConfig": {
-    "defaults": {},
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 60
+     },
+     "displayName": "Page views"
+    },
     "overrides": []
    }
   },
   {
    "id": 6,
-   "title": "Top pages",
-   "type": "bargauge",
+   "title": "What they read",
+   "description": "",
+   "type": "table",
    "datasource": {
     "type": "loki",
     "uid": "loki"
    },
    "gridPos": {
     "x": 0,
-    "y": 12,
-    "w": 12,
-    "h": 9
+    "y": 11,
+    "w": 8,
+    "h": 10
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "topk(10, sum by (path) (count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | status=~\"2..|304\" | path!~`.*\\.(css|js|ico|png|jpg|svg|xml|txt|php|env)(\\?.*)?$` | path!~`/(wp-|xmlrpc|\\.git|admin).*` | ua!~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` [$__range])))",
+     "expr": "sum by (path) (count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | status=~\"2..|304\" | path!~`.*\\.(css|js|ico|png|jpg|svg|xml|txt|php|env)(\\?.*)?$` | path!~`/(wp-|xmlrpc|\\.git|admin).*` | ua!~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` [$__range]))",
      "queryType": "instant",
      "datasource": {
       "type": "loki",
       "uid": "loki"
-     },
-     "legendFormat": "{{path}}"
+     }
     }
    ],
    "options": {
-    "orientation": "horizontal",
-    "showValue": "always",
-    "legend": {
-     "showLegend": false
-    }
+    "showHeader": true,
+    "cellHeight": "sm"
    },
    "fieldConfig": {
     "defaults": {},
@@ -211,6 +236,31 @@
      "options": {
       "reducers": [
        "lastNotNull"
+      ],
+      "labelsToFields": true
+     }
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Field": true
+      },
+      "renameByName": {
+       "path": "Page",
+       "Last *": "Views",
+       "Last": "Views"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Views",
+        "desc": true
+       }
       ]
      }
     }
@@ -218,36 +268,33 @@
   },
   {
    "id": 7,
-   "title": "Top referrers",
-   "type": "bargauge",
+   "title": "Where they are",
+   "description": "Cloudflare's country of the visitor IP. Logged from 2026-12-17 22:07 UTC.",
+   "type": "table",
    "datasource": {
     "type": "loki",
     "uid": "loki"
    },
    "gridPos": {
-    "x": 12,
-    "y": 12,
-    "w": 12,
-    "h": 9
+    "x": 8,
+    "y": 11,
+    "w": 8,
+    "h": 10
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "topk(10, sum by (referer) (count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | status=~\"2..|304\" | path!~`.*\\.(css|js|ico|png|jpg|svg|xml|txt|php|env)(\\?.*)?$` | path!~`/(wp-|xmlrpc|\\.git|admin).*` | ua!~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` | referer!=\"-\" | referer!~`https?://(www\\.)?njsafaris\\.com.*` [$__range])))",
+     "expr": "sum by (country) (count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | status=~\"2..|304\" | path!~`.*\\.(css|js|ico|png|jpg|svg|xml|txt|php|env)(\\?.*)?$` | path!~`/(wp-|xmlrpc|\\.git|admin).*` | ua!~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` | country!=\"\" [$__range]))",
      "queryType": "instant",
      "datasource": {
       "type": "loki",
       "uid": "loki"
-     },
-     "legendFormat": "{{referer}}"
+     }
     }
    ],
    "options": {
-    "orientation": "horizontal",
-    "showValue": "always",
-    "legend": {
-     "showLegend": false
-    }
+    "showHeader": true,
+    "cellHeight": "sm"
    },
    "fieldConfig": {
     "defaults": {},
@@ -259,6 +306,31 @@
      "options": {
       "reducers": [
        "lastNotNull"
+      ],
+      "labelsToFields": true
+     }
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Field": true
+      },
+      "renameByName": {
+       "country": "Country",
+       "Last *": "Views",
+       "Last": "Views"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Views",
+        "desc": true
+       }
       ]
      }
     }
@@ -266,36 +338,33 @@
   },
   {
    "id": 8,
-   "title": "Countries",
-   "type": "bargauge",
+   "title": "How they found you",
+   "description": "t.co = X/Twitter. Direct visits have no referrer and are not listed.",
+   "type": "table",
    "datasource": {
     "type": "loki",
     "uid": "loki"
    },
    "gridPos": {
-    "x": 0,
-    "y": 21,
-    "w": 12,
-    "h": 9
+    "x": 16,
+    "y": 11,
+    "w": 8,
+    "h": 10
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "topk(15, sum by (country) (count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | status=~\"2..|304\" | path!~`.*\\.(css|js|ico|png|jpg|svg|xml|txt|php|env)(\\?.*)?$` | path!~`/(wp-|xmlrpc|\\.git|admin).*` | ua!~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` | country!=\"\" [$__range])))",
+     "expr": "sum by (referer) (count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | status=~\"2..|304\" | path!~`.*\\.(css|js|ico|png|jpg|svg|xml|txt|php|env)(\\?.*)?$` | path!~`/(wp-|xmlrpc|\\.git|admin).*` | ua!~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` | referer!=\"-\" | referer!~`https?://(www\\.)?njsafaris\\.com.*` [$__range]))",
      "queryType": "instant",
      "datasource": {
       "type": "loki",
       "uid": "loki"
-     },
-     "legendFormat": "{{country}}"
+     }
     }
    ],
    "options": {
-    "orientation": "horizontal",
-    "showValue": "always",
-    "legend": {
-     "showLegend": false
-    }
+    "showHeader": true,
+    "cellHeight": "sm"
    },
    "fieldConfig": {
     "defaults": {},
@@ -307,6 +376,31 @@
      "options": {
       "reducers": [
        "lastNotNull"
+      ],
+      "labelsToFields": true
+     }
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Field": true
+      },
+      "renameByName": {
+       "referer": "Referrer",
+       "Last *": "Views",
+       "Last": "Views"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Views",
+        "desc": true
+       }
       ]
      }
     }
@@ -314,39 +408,8 @@
   },
   {
    "id": 9,
-   "title": "Status codes",
-   "type": "timeseries",
-   "datasource": {
-    "type": "loki",
-    "uid": "loki"
-   },
-   "gridPos": {
-    "x": 12,
-    "y": 21,
-    "w": 12,
-    "h": 9
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "expr": "sum by (status) (count_over_time({namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` [$__interval]))",
-     "queryType": "range",
-     "datasource": {
-      "type": "loki",
-      "uid": "loki"
-     },
-     "legendFormat": "{{status}}"
-    }
-   ],
-   "options": {},
-   "fieldConfig": {
-    "defaults": {},
-    "overrides": []
-   }
-  },
-  {
-   "id": 10,
-   "title": "Access log",
+   "title": "Recent visits",
+   "description": "One line per page view: country, page, referrer.",
    "type": "logs",
    "datasource": {
     "type": "loki",
@@ -354,14 +417,51 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 30,
+    "y": 21,
     "w": 24,
-    "h": 10
+    "h": 12
    },
    "targets": [
     {
      "refId": "A",
-     "expr": "{namespace=\"blog\", app=\"blog\"} != \"/healthz\"",
+     "expr": "{namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | status=~\"2..|304\" | path!~`.*\\.(css|js|ico|png|jpg|svg|xml|txt|php|env)(\\?.*)?$` | path!~`/(wp-|xmlrpc|\\.git|admin).*` | ua!~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` | line_format `{{.country | default \"??\"}}  {{.path}}  \u2190 {{.referer}}`",
+     "queryType": "range",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     }
+    }
+   ],
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "enableLogDetails": true
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   }
+  },
+  {
+   "id": 10,
+   "title": "Bots and scanners (raw)",
+   "description": "",
+   "type": "logs",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 33,
+    "w": 24,
+    "h": 8
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "{namespace=\"blog\", app=\"blog\"} != \"/healthz\" | regexp `^\\S+ - \\S+ \\[[^\\]]+\\] \"(?P<method>\\S+) (?P<path>\\S+)[^\"]*\" (?P<status>\\d{3}) (?P<bytes>\\d+) \"(?P<referer>[^\"]*)\" \"(?P<ua>[^\"]*)\" \"(?P<ip>[^\",]*)[^\"]*\"(?: \"(?P<country>[^\"]*)\")?` | ua=~`(?i).*(bot|crawl|spider|slurp|preview|wordpress|curl|wget|python|go-http|scan|headless).*` | line_format `{{.status}} {{.path}}  {{.ua}}`",
      "queryType": "range",
      "datasource": {
       "type": "loki",
@@ -375,6 +475,5 @@
     "overrides": []
    }
   }
- ],
- "timezone": "browser"
+ ]
 }

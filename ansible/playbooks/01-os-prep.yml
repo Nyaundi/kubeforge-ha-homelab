@@ -1,7 +1,7 @@
 ---
 # Brings every node to the same baseline. Safe to re-run after a reinstall or power cut.
 - name: OS baseline
-  hosts: k3s_servers
+  hosts: control_plane
   tasks:
     - name: Disable swap now
       ansible.builtin.command: swapoff -a
@@ -52,14 +52,17 @@
         - { port: "10257", proto: tcp }
         - { port: "10259", proto: tcp }
         - { port: "8472", proto: udp }
+        - { port: "2381", proto: tcp }
+        - { port: "10249", proto: tcp }
+        - { port: "9100", proto: tcp }
 
-    - name: Allow k3s pod and service networks
+    - name: Allow pod and service networks
       community.general.ufw:
         rule: allow
         src: "{{ item }}"
       loop:
-        - 10.42.0.0/16
-        - 10.43.0.0/16
+        - 10.244.0.0/16
+        - 10.96.0.0/12
 
     - name: Enable the firewall, default deny incoming
       community.general.ufw:

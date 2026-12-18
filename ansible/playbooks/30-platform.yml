@@ -1,0 +1,79 @@
+---
+# Workloads, applied from the Mac against the homelab only.
+# Needs: helm, kubectl, and the tunnel token in a file outside the repo:
+#   -e tunnel_token_file=~/.config/kubeforge/tunnel-token
+- name: Platform workloads
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  vars:
+    repo: "{{ playbook_dir }}/../.."
+    kc: "{{ local_kubeconfig | expanduser }}"
+  environment:
+    KUBECONFIG: "{{ kc }}"
+  tasks:
+    - name: Refuse anything but the homelab API
+      ansible.builtin.command: kubectl config view --minify -o jsonpath={.clusters[0].cluster.server}
+      register: server
+      changed_when: false
+      failed_when: server.stdout not in ['https://' ~ api_vip ~ ':' ~ api_port, 'https://192.168.1.11:6443']
+
+    - name: Wait for all nodes Ready
+      ansible.builtin.command: kubectl wait --for=condition=Ready nodes --all --timeout=300s
+      changed_when: false
+
+    - name: Blog
+      ansible.builtin.command: "kubectl apply -k {{ repo }}/k8s/blog"
+      register: r
+      changed_when: "'configured' in r.stdout or 'created' in r.stdout"
+
+    - name: cloudflared namespace and Deployment
+      ansible.builtin.command: "kubectl apply -k {{ repo }}/k8s/cloudflared"
+      register: r
+      changed_when: "'configured' in r.stdout or 'created' in r.stdout"
+
+    - name: Tunnel token Secret (from a file outside the repo)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        kubectl -n cloudflared create secret generic cloudflared-token \
+          --from-file=token={{ tunnel_token_file | expanduser }} --dry-run=client -o yaml | kubectl apply -f -
+      args: { executable: /bin/bash }
+      no_log: true
+      register: r
+      changed_when: "'configured' in r.stdout or 'created' in r.stdout"
+      notify: Restart cloudflared
+
+    - name: Monitoring namespace (privileged for node-exporter)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        kubectl create ns monitoring --dry-run=client -o yaml | kubectl apply -f -
+        kubectl label ns monitoring pod-security.kubernetes.io/enforce=privileged --overwrite
+      args: { executable: /bin/bash }
+      changed_when: false
+
+    - name: Helm repos
+      ansible.builtin.shell: |
+        helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
+        helm repo add grafana https://grafana.github.io/helm-charts >/dev/null 2>&1 || true
+        helm repo update >/dev/null
+      changed_when: false
+
+    - name: Helm releases
+      ansible.builtin.command: >-
+        helm upgrade --install {{ item.name }} {{ item.chart }} --version {{ item.version }}
+        -n monitoring -f {{ repo }}/k8s/monitoring/{{ item.values }} --wait --timeout 10m
+      loop:
+        - { name: kube-prometheus-stack, chart: prometheus-community/kube-prometheus-stack, version: 96.6.0, values: values.yaml }
+        - { name: loki, chart: grafana/loki, version: 7.7.0, values: loki-values.yaml }
+        - { name: alloy, chart: grafana/alloy, version: 1.17.0, values: alloy-values.yaml }
+      changed_when: true
+
+    - name: Grafana dashboards
+      ansible.builtin.command: "kubectl apply -k {{ repo }}/k8s/monitoring/dashboards"
+      register: r
+      changed_when: "'configured' in r.stdout or 'created' in r.stdout"
+
+  handlers:
+    - name: Restart cloudflared
+      ansible.builtin.command: kubectl -n cloudflared rollout restart deploy/cloudflared

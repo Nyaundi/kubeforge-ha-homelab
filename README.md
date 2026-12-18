@@ -34,11 +34,12 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 - [x] kubeadm cluster: 1 control plane + 2 workers, Flannel ([build log](docs/build-log.md) #15–18)
 - [x] Blog live at [njsafaris.com](https://njsafaris.com) through a Cloudflare Tunnel: [runbook](docs/runbooks/blog-and-cloudflare-tunnel.md), site in [`blog/`](blog), manifests in [`k8s/`](k8s). Domain is temporary ([ADR 0013](docs/decisions/0013-temporary-blog-domain.md))
 - [x] Interim monitoring (Prometheus, Grafana) and an external uptime check: [runbook](docs/runbooks/monitoring.md)
-- [ ] Convert to 3 control planes behind kube-vip: [runbook](docs/runbooks/ha-control-plane.md), scripts in [`scripts/ha/`](scripts/ha)
+- [ ] Convert to 3 control planes behind kube-vip: Ansible in [`ansible/`](ansible) (written, not yet run), [runbook](docs/runbooks/ha-control-plane.md)
 - [ ] Failover test passed (one node down, API and site stay up)
 - [ ] UPS with clean shutdown (NUT), off-node etcd backups
 - [ ] Tailscale, Argo CD, apps ([roadmap](docs/apps-roadmap.md))
-- [ ] Replace legacy k3s Ansible/Terraform with kubeadm equivalents
+- [x] Ansible rewritten for kubeadm HA
+- [ ] Replace legacy k3s Terraform
 
 ## Repository layout
 
@@ -52,7 +53,8 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 | [`k8s/`](k8s) | Manifests: blog, cloudflared, monitoring values |
 | [`blog/`](blog) | Hugo site and container image |
 | [`.github/workflows/`](.github/workflows) | Image build with Trivy gate, uptime check |
-| `ansible/`, `terraform/` | Legacy, from the earlier k3s design |
+| [`ansible/`](ansible) | kubeadm HA build and platform workloads, end to end |
+| `terraform/` | Legacy, from the earlier k3s design |
 
 ## Quick start (HA)
 

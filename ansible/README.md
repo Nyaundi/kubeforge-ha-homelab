@@ -1,22 +1,34 @@
-> **Legacy:** `02-k3s.yml` installs k3s, which this cluster no longer uses (ADR 0010). Use `scripts/ha/` until a kubeadm playbook replaces it. `01-os-prep.yml` is still valid.
+# Ansible: kubeadm HA build
 
-# Ansible: node configuration
+Builds the 3-node HA cluster ([ADR 0002](../docs/decisions/0002-three-control-plane-nodes.md), [ADR 0010](../docs/decisions/0010-kubeadm-over-k3s.md)) and its workloads from the Mac. Replaces the manual `scripts/ha/` steps; those stay as a reference.
 
-Ansible sets the state of each node. Terraform is kept for resources with an API (Cloudflare, Helm apps).
+| Playbook | Runs on | Does |
+|---|---|---|
+| `00-reset.yml` | nodes | **Destructive.** `kubeadm reset`, wipes etcd, CNI, kube-vip. Needs `-e confirm_reset=wipe-cluster` |
+| `10-node-prep.yml` | nodes | Swap off, `/etc/hosts`, kernel modules, sysctl, containerd (CRI on, systemd cgroups), kubeadm/kubelet/kubectl pinned and held, laptop never sleeps |
+| `20-control-plane.yml` | nodes | `kubeadm init` on k3s-1 behind kube-vip VIP `192.168.1.10`, Flannel, then k3s-2 and k3s-3 join one at a time as control planes. Untaints all three. Fetches the kubeconfig to `~/.kube/kubeforge.yaml` |
+| `30-platform.yml` | Mac | Blog, cloudflared and its token Secret, kube-prometheus-stack, Loki, Alloy, dashboards. Refuses any API but the homelab |
+| `40-verify.yml` | Mac | VIP answers, 3 control planes Ready, 3 etcd members, 3 kube-vip pods, site 200 |
+| `01-os-prep.yml` | nodes | Optional hardening: ufw default-deny with cluster ports, SSH keys only. Not in `site.yml`; test on one node first |
+
+Versions and addresses: [`group_vars/all.yml`](group_vars/all.yml). Everything is pinned (Kubernetes, kube-vip, Flannel, charts).
+
+## Run
 
 ```bash
 cd ansible
-ansible-galaxy collection install community.general
-cp inventory/hosts.yml.example inventory/hosts.yml     # git-ignored
-ansible all -m ping                                    # needs SSH keys on every node
-ansible-playbook playbooks/01-os-prep.yml --check --diff   # dry run first
-ansible-playbook playbooks/01-os-prep.yml
-export K3S_TOKEN=$(openssl rand -hex 32)               # keep it in your password manager
-ansible-playbook playbooks/02-k3s.yml
+cp inventory/hosts.yml.example inventory/hosts.yml        # git-ignored
+ansible control_plane -m ping
+ansible-playbook playbooks/10-node-prep.yml -K --check --diff   # dry run
 ```
 
-Before OS prep on a new node: static IP set in the installer (decision 0005) and your SSH key already installed, because OS prep turns off password login. Unless passwordless sudo is configured, add `--ask-become-pass` (`-K`) to each `ansible` and `ansible-playbook` invocation above and below to supply the remote user's sudo password.
+Full rebuild (site down until step 3 finishes; see the [runbook](../docs/runbooks/ha-control-plane.md)):
 
-Rebuild a node: `ansible-playbook playbooks/reset-node.yml -e target=k3s-3`, reinstall Ubuntu, then re-run `site.yml`.
+```bash
+ansible-playbook playbooks/00-reset.yml -K -e confirm_reset=wipe-cluster
+ansible-playbook site.yml -K -e tunnel_token_file=~/.config/kubeforge/tunnel-token
+```
 
-Not done yet: etcd snapshot and restore playbook, Tailscale, kube-vip. Add them as separate playbooks.
+`-K` asks for the sudo password (sudo is not passwordless, ADR 0012). The tunnel token file lives outside the repo, mode 600.
+
+Re-running `site.yml` is safe: initialised and joined nodes are skipped.

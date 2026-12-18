@@ -1,4 +1,14 @@
-k3s_version: "v1.31.4+k3s1"
+# Single source of truth for the kubeadm HA build (ADR 0010, 0002).
+k8s_minor: "v1.38"
+k8s_version: "v1.38.0"
 api_vip: "192.168.1.10"
-# Read the token from the environment; never write it to a file in Git.
-k3s_token: "{{ lookup('ansible.builtin.env', 'K3S_TOKEN') }}"
+api_port: 6443
+pod_cidr: "10.244.0.0/16"
+svc_cidr: "10.96.0.0/12"
+lan_cidr: "192.168.1.0/24"
+
+kube_vip_version: "v1.3.2"
+flannel_version: "v0.28.11"
+
+# Where the Mac's homelab kubeconfig goes. Never ~/.kube/config (that is a work cluster).
+local_kubeconfig: "~/.kube/kubeforge.yaml"

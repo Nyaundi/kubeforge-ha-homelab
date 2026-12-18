@@ -34,7 +34,7 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 - [x] kubeadm cluster: 1 control plane + 2 workers, Flannel ([build log](docs/build-log.md) #15–18)
 - [x] Blog live at [njsafaris.com](https://njsafaris.com) through a Cloudflare Tunnel: [runbook](docs/runbooks/blog-and-cloudflare-tunnel.md), site in [`blog/`](blog), manifests in [`k8s/`](k8s). Domain is temporary ([ADR 0013](docs/decisions/0013-temporary-blog-domain.md))
 - [x] Interim monitoring (Prometheus, Grafana) and an external uptime check: [runbook](docs/runbooks/monitoring.md)
-- [ ] Convert to 3 control planes behind kube-vip: Ansible in [`ansible/`](ansible) (written, not yet run), [runbook](docs/runbooks/ha-control-plane.md)
+- [x] 3 control planes behind kube-vip VIP `192.168.1.10`, stacked etcd, built with Ansible in [`ansible/`](ansible) ([build log](docs/build-log.md) #48–53)
 - [ ] Failover test passed (one node down, API and site stay up)
 - [ ] UPS with clean shutdown (NUT), off-node etcd backups
 - [ ] Tailscale, Argo CD, apps ([roadmap](docs/apps-roadmap.md))
@@ -74,7 +74,6 @@ bash scripts/ha/40-verify.sh && bash scripts/ha/50-failover-test.sh
 ## Known limitations
 
 - Power is a single point of failure for all three nodes until the UPS arrives.
-- Today only k3s-1 runs the control plane: rebooting it takes the API down, and the site with it if cluster DNS is there ([build log](docs/build-log.md) #43–44).
 - One switch, one router, one house: no site-level resilience.
 - The EliteBook is the weakest node. Taint it if it struggles.
 - `k3s-3` has 8 GB until the SO-DIMM goes in; a control plane uses ~1.5–2 GB of it.

@@ -129,6 +129,17 @@ Hugo blog built into an image by CI, deployed as 2 pods, published through a Clo
 
 State: **live at https://njsafaris.com.** Blog 2/2 pods on k3s-2/k3s-3 (image `sha-094f90c…`), cloudflared 2/2 with 4 tunnel connections. Open: turn on Always Use HTTPS (plain `http://` still answers 200), rotate the tunnel token.
 
-## Next: HA conversion
+## 2026-12-18: HA rebuild with Ansible
 
-Follow [runbooks/ha-control-plane.md](runbooks/ha-control-plane.md): reset all three, init k3s-1 behind the kube-vip VIP `192.168.1.10`, join k3s-2/3 with `--control-plane`. Log results with the next free number.
+First Ansible run. The cluster was rebuilt from scratch as 3 control planes behind the kube-vip VIP, then the blog, tunnel and monitoring were redeployed, all from playbooks in [`ansible/`](../ansible) (see its README for how they work).
+
+| # | Problem / step | Cause | Fix | Lesson |
+|---|---|---|---|---|
+| 48 | The TV had DHCP address `192.168.1.10`, the reserved VIP | The ONT's DHCP pool includes `.10` | Router DHCP binding moved the TV to `.30`; `ping .10` then got no reply | Reserve VIPs outside the DHCP pool. Shrinking the pool to `.50`+ (ADR 0005) is still open |
+| 49 | `00-reset.yml` failed on k3s-1: `'api_vip' is undefined` | `group_vars/` sat next to `site.yml`; Ansible loads it only beside the inventory or the playbook being run (`playbooks/`) | Moved to `ansible/inventory/group_vars/`, checked with `ansible <host> -m debug -a var=api_vip` | k3s-1 was half-reset when it failed, so the site went down early. The reset is idempotent, so re-running was safe |
+| 50 | Control plane built: `kubeadm init` on k3s-1 behind the VIP, k3s-2 and k3s-3 joined one at a time | — | `site.yml`, about 6 minutes from init to third node Ready | Verified: 3 nodes `Ready` with role `control-plane`, `etcdctl member list` shows 3 started members, VIP on k3s-1, kube-vip on all 3, kubeconfig server `https://192.168.1.10:6443` |
+| 51 | `Helm releases` task failed for all 3 charts; `-f` path ended in `<bound method ...>` | Loop items used a key named `values`; in Jinja `item.values` is the dict's built-in `.values()` method, not the key | Renamed the key to `values_file`; ran `30-platform.yml` and `40-verify.yml` again (no sudo needed: they run on the Mac) | Never name a dict key after a dict method (`values`, `items`, `keys`, `get`) |
+| 52 | Both CoreDNS pods scheduled on k3s-1 again | Same as #43: nothing stops the scheduler stacking them | `30-platform.yml` now patches CoreDNS with a topology spread constraint (`maxSkew: 1` per hostname). Pods moved to k3s-2 and k3s-3 | A one-off restart is luck; a constraint is a guarantee |
+| 53 | Every run reports `changed` for the blog, tunnel and Helm tasks even when nothing changed | `changed_when` checks `kubectl`/`helm` output loosely; Helm is marked `changed: true` | Known, cosmetic. Second run: `ok=10 changed=3 failed=0` | Accurate `changed` reporting needs `--dry-run=server` diffs or the `kubernetes.core` modules; later |
+
+State: **HA control plane live.** 3/3 control planes, 3/3 etcd members, API on the VIP. Site 200 on apex, `www` and the post; 4 tunnel connections. Not done yet: failover drill (`scripts/ha/50-failover-test.sh`), re-enable etcd/scheduler/controller-manager scrapes in Prometheus now that they bind to node IPs, rotate the tunnel token, UPS.

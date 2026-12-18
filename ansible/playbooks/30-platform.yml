@@ -23,6 +23,13 @@
       ansible.builtin.command: kubectl wait --for=condition=Ready nodes --all --timeout=300s
       changed_when: false
 
+    - name: Spread CoreDNS across nodes (build-log #43)
+      ansible.builtin.command: >-
+        kubectl -n kube-system patch deploy coredns --type merge -p
+        '{"spec":{"template":{"spec":{"topologySpreadConstraints":[{"maxSkew":1,"topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"k8s-app":"kube-dns"}}}]}}}}'
+      register: r
+      changed_when: "'no change' not in r.stdout"
+
     - name: Blog
       ansible.builtin.command: "kubectl apply -k {{ repo }}/k8s/blog"
       register: r
@@ -62,11 +69,11 @@
     - name: Helm releases
       ansible.builtin.command: >-
         helm upgrade --install {{ item.name }} {{ item.chart }} --version {{ item.version }}
-        -n monitoring -f {{ repo }}/k8s/monitoring/{{ item.values }} --wait --timeout 10m
+        -n monitoring -f {{ repo }}/k8s/monitoring/{{ item.values_file }} --wait --timeout 10m
       loop:
-        - { name: kube-prometheus-stack, chart: prometheus-community/kube-prometheus-stack, version: 96.6.0, values: values.yaml }
-        - { name: loki, chart: grafana/loki, version: 7.7.0, values: loki-values.yaml }
-        - { name: alloy, chart: grafana/alloy, version: 1.17.0, values: alloy-values.yaml }
+        - { name: kube-prometheus-stack, chart: prometheus-community/kube-prometheus-stack, version: 96.6.0, values_file: values.yaml }
+        - { name: loki, chart: grafana/loki, version: 7.7.0, values_file: loki-values.yaml }
+        - { name: alloy, chart: grafana/alloy, version: 1.17.0, values_file: alloy-values.yaml }
       changed_when: true
 
     - name: Grafana dashboards

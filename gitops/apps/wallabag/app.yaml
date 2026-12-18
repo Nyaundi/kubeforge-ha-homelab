@@ -18,20 +18,26 @@ spec:
     spec:
       securityContext: { seccompProfile: { type: RuntimeDefault } }
       initContainers:
-        # Create the schema once. Guarded, because wallabag:install on an existing DB resets it.
-        # Replaces POPULATE_DATABASE, which gives up if Postgres isn't ready yet (build-log #57).
+        # Create the schema once, guarded: wallabag:install on an existing schema would reset it.
+        # The image's POPULATE_DATABASE only works with a Postgres superuser and a database that
+        # doesn't exist yet; CloudNativePG creates the database, so it never runs (build-log #57).
         - name: install
           image: wallabag/wallabag:2.6.19
           command:
             - sh
-            - -c
+            - -ec
             - |
               cd /var/www/wallabag
-              until php bin/console doctrine:query:sql "select 1" --env=prod >/dev/null 2>&1; do echo waiting for postgres; sleep 5; done
-              if php bin/console doctrine:query:sql "select 1 from wallabag_internal_setting limit 1" --env=prod >/dev/null 2>&1; then
+              envsubst < /etc/wallabag/parameters.template.yml > app/config/parameters.yml
+              until nc -z "$SYMFONY__ENV__DATABASE_HOST" "$SYMFONY__ENV__DATABASE_PORT"; do echo waiting for postgres; sleep 2; done
+              export PGPASSWORD="$SYMFONY__ENV__DATABASE_PASSWORD"
+              present=$(psql -h "$SYMFONY__ENV__DATABASE_HOST" -U "$SYMFONY__ENV__DATABASE_USER" -d "$SYMFONY__ENV__DATABASE_NAME" \
+                -tAc "select to_regclass('public.wallabag_internal_setting') is not null")
+              if [ "$present" = "t" ]; then
                 echo "schema present, skipping install"
               else
-                php bin/console wallabag:install --env=prod --no-interaction
+                echo "no schema, installing"
+                su -c "php bin/console wallabag:install --env=prod -n" -s /bin/sh nobody
               fi
           env: &wallabag-env
             - { name: SYMFONY__ENV__DOMAIN_NAME, value: "http://wallabag.lab.njsafaris.com" }

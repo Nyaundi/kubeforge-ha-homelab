@@ -1,0 +1,19 @@
+# Rendered and applied by ansible/playbooks/30-platform.yml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers: [resources-finalizer.argocd.argoproj.io]
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Nyaundi/kubeforge-ha-homelab.git
+    targetRevision: {{ gitops_revision }}
+    path: gitops/root
+    helm:
+      valuesObject:
+        revision: {{ gitops_revision }}
+  destination: { server: https://kubernetes.default.svc, namespace: argocd }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

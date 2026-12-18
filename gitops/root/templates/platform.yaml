@@ -1,0 +1,162 @@
+{{- $v := .Values }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sealed-secrets
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+spec:
+  project: default
+  source:
+    repoURL: {{ $v.charts.sealedSecrets.repo }}
+    chart: {{ $v.charts.sealedSecrets.chart }}
+    targetRevision: {{ $v.charts.sealedSecrets.version }}
+    helm:
+      releaseName: sealed-secrets-controller   # kubeseal's default controller name
+  destination: { server: https://kubernetes.default.svc, namespace: kube-system }
+  {{- include "app.sync" . | nindent 2 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metallb
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "-2" }
+spec:
+  project: default
+  source:
+    repoURL: {{ $v.charts.metallb.repo }}
+    chart: {{ $v.charts.metallb.chart }}
+    targetRevision: {{ $v.charts.metallb.version }}
+  destination: { server: https://kubernetes.default.svc, namespace: metallb-system }
+  ignoreDifferences:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+      jsonPointers: [/spec/conversion/webhook/clientConfig/caBundle]
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true, RespectIgnoreDifferences=true]
+    managedNamespaceMetadata:
+      labels: { pod-security.kubernetes.io/enforce: privileged }   # speaker needs host network
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metallb-config
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "-1" }
+spec:
+  project: default
+  source: { repoURL: {{ $v.repoURL }}, targetRevision: {{ $v.revision }}, path: gitops/platform/metallb-config }
+  destination: { server: https://kubernetes.default.svc, namespace: metallb-system }
+  {{- include "app.sync" . | nindent 2 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: longhorn
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "-1" }
+spec:
+  project: default
+  source:
+    repoURL: {{ $v.charts.longhorn.repo }}
+    chart: {{ $v.charts.longhorn.chart }}
+    targetRevision: {{ $v.charts.longhorn.version }}
+    helm:
+      valuesObject:
+        preUpgradeChecker: { jobEnabled: false }    # pre-upgrade hook job fights Argo CD sync
+        persistence: { defaultClass: true, defaultClassReplicaCount: 2, reclaimPolicy: Retain }
+        defaultSettings:
+          defaultReplicaCount: 2
+          storageMinimalAvailablePercentage: 15
+          nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
+        ingress:
+          enabled: true
+          ingressClassName: traefik
+          host: longhorn.{{ $v.appDomain }}
+  destination: { server: https://kubernetes.default.svc, namespace: longhorn-system }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+    managedNamespaceMetadata:
+      labels: { pod-security.kubernetes.io/enforce: privileged }   # manager needs host access
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: longhorn-config
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "0" }
+spec:
+  project: default
+  source: { repoURL: {{ $v.repoURL }}, targetRevision: {{ $v.revision }}, path: gitops/platform/longhorn-config }
+  destination: { server: https://kubernetes.default.svc, namespace: longhorn-system }
+  {{- include "app.sync" . | nindent 2 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "0" }
+spec:
+  project: default
+  source:
+    repoURL: {{ $v.charts.traefik.repo }}
+    chart: {{ $v.charts.traefik.chart }}
+    targetRevision: {{ $v.charts.traefik.version }}
+    helm:
+      valuesObject:
+        deployment: { replicas: 2 }
+        podDisruptionBudget: { enabled: true, minAvailable: 1 }
+        topologySpreadConstraints:
+          - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: DoNotSchedule,
+              labelSelector: { matchLabels: { app.kubernetes.io/name: traefik } } }
+        service:
+          annotations: { metallb.io/loadBalancerIPs: {{ $v.traefikIP | quote }} }
+        ingressClass: { enabled: true, isDefaultClass: true }
+        providers:
+          kubernetesIngress: { enabled: true }
+          kubernetesGateway: { enabled: false }
+        ports:
+          websecure: { expose: { default: false } }   # phase 1: HTTP on the LAN (ADR 0016)
+        logs: { access: { enabled: true } }
+        metrics: { prometheus: { serviceMonitor: { enabled: true } } }
+  destination: { server: https://kubernetes.default.svc, namespace: traefik }
+  {{- include "app.sync" . | nindent 2 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudnative-pg
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "0" }
+spec:
+  project: default
+  source:
+    repoURL: {{ $v.charts.cnpg.repo }}
+    chart: {{ $v.charts.cnpg.chart }}
+    targetRevision: {{ $v.charts.cnpg.version }}
+  destination: { server: https://kubernetes.default.svc, namespace: cnpg-system }
+  {{- include "app.sync" . | nindent 2 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metrics-server
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "0" }
+spec:
+  project: default
+  source:
+    repoURL: {{ $v.charts.metricsServer.repo }}
+    chart: {{ $v.charts.metricsServer.chart }}
+    targetRevision: {{ $v.charts.metricsServer.version }}
+    helm:
+      valuesObject:
+        # kubeadm kubelet serving certs are self-signed; rotateServerCertificates is the proper fix (later).
+        args: [--kubelet-insecure-tls]
+  destination: { server: https://kubernetes.default.svc, namespace: kube-system }
+  {{- include "app.sync" . | nindent 2 }}

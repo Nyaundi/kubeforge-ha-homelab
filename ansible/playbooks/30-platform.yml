@@ -81,6 +81,26 @@
       register: r
       changed_when: "'configured' in r.stdout or 'created' in r.stdout"
 
+    - name: Argo CD {{ argocd_chart_version }}
+      ansible.builtin.shell: |
+        set -euo pipefail
+        helm repo add argo https://argoproj.github.io/argo-helm >/dev/null 2>&1 || true
+        helm repo update argo >/dev/null
+        helm upgrade --install argocd argo/argo-cd --version {{ argocd_chart_version }} -n argocd --create-namespace \
+          -f {{ repo }}/gitops/bootstrap/argocd-values.yaml --wait --timeout 10m
+      args: { executable: /bin/bash }
+      changed_when: true
+
+    - name: Root Application (app of apps) tracking {{ gitops_revision }}
+      ansible.builtin.shell: |
+        set -euo pipefail
+        kubectl apply -f - <<'YAML'
+        {{ lookup('ansible.builtin.template', repo ~ '/gitops/bootstrap/root-app.yaml.j2') | indent(8) }}
+        YAML
+      args: { executable: /bin/bash }
+      register: r
+      changed_when: "'configured' in r.stdout or 'created' in r.stdout"
+
   handlers:
     - name: Restart cloudflared
       ansible.builtin.command: kubectl -n cloudflared rollout restart deploy/cloudflared

@@ -12,3 +12,7 @@ flannel_version: "v0.28.11"
 
 # Where the Mac's homelab kubeconfig goes. Never ~/.kube/config (that is a work cluster).
 local_kubeconfig: "~/.kube/kubeforge.yaml"
+
+# GitOps (ADR 0014)
+argocd_chart_version: "10.20.12"
+gitops_revision: "main"      # override with -e gitops_revision=<branch> to test a PR

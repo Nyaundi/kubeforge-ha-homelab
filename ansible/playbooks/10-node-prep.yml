@@ -46,11 +46,21 @@
         - net.bridge.bridge-nf-call-ip6tables
         - net.ipv4.ip_forward
 
-    - name: Base packages
+    - name: Base packages (open-iscsi, nfs-common for Longhorn, ADR 0015)
       ansible.builtin.apt:
-        name: [apt-transport-https, ca-certificates, curl, gpg, jq]
+        name: [apt-transport-https, ca-certificates, curl, gpg, jq, open-iscsi, nfs-common]
         update_cache: true
         cache_valid_time: 3600
+
+    - name: iscsid running (Longhorn attaches volumes over iSCSI)
+      ansible.builtin.systemd: { name: iscsid, enabled: true, state: started }
+
+    - name: Longhorn needs iscsi_tcp loaded
+      community.general.modprobe: { name: iscsi_tcp, state: present, persistent: present }
+
+    - name: multipathd off (it grabs Longhorn block devices)
+      ansible.builtin.systemd: { name: multipathd, enabled: false, state: stopped }
+      failed_when: false
 
     - name: Check for Docker's containerd.io (k3s-1, #31)
       ansible.builtin.command: dpkg -s containerd.io

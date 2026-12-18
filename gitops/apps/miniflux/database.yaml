@@ -1,0 +1,12 @@
+# CloudNativePG: 2 Postgres instances on different nodes; CNPG replicates, so storage is single-replica (ADR 0015).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata: { name: miniflux-db }
+spec:
+  instances: 2
+  storage: { size: 2Gi, storageClass: longhorn-single }
+  affinity: { enablePodAntiAffinity: true, topologyKey: kubernetes.io/hostname, podAntiAffinityType: required }
+  bootstrap: { initdb: { database: miniflux, owner: miniflux } }
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 512Mi }

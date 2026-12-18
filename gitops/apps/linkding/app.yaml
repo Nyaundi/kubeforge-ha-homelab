@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: linkding-data }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: linkding, labels: { app: linkding } }
+spec:
+  replicas: 1                     # SQLite on an RWO volume: one writer
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: linkding } }
+  template:
+    metadata: { labels: { app: linkding } }
+    spec:
+      securityContext: { seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: linkding
+          image: sissbruecker/linkding:1.47.0
+          ports: [{ name: http, containerPort: 9090 }]
+          env:
+            - { name: LD_CSRF_TRUSTED_ORIGINS, value: "http://linkding.lab.njsafaris.com" }
+          envFrom: [{ secretRef: { name: linkding-admin } }]   # LD_SUPERUSER_NAME / LD_SUPERUSER_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL], add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE] }
+          resources:
+            requests: { cpu: 20m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          readinessProbe: { httpGet: { path: /health, port: http }, periodSeconds: 10 }
+          volumeMounts: [{ name: data, mountPath: /etc/linkding/data }]
+      volumes: [{ name: data, persistentVolumeClaim: { claimName: linkding-data } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: linkding }
+spec:
+  selector: { app: linkding }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: linkding }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: linkding.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: linkding, port: { name: http } } } }]

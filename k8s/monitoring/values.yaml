@@ -62,6 +62,10 @@ grafana:
     limits: { memory: 512Mi }
   service:
     type: ClusterIP
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts: [grafana.lab.njsafaris.com]
   additionalDataSources:
     - name: Loki
       uid: loki

@@ -122,7 +122,7 @@ spec:
           kubernetesGateway: { enabled: false }
         ports:
           websecure: { expose: { default: false } }   # phase 1: HTTP on the LAN (ADR 0016)
-        logs: { access: { enabled: true } }
+        accessLog: { enabled: true, format: json }
         metrics: { prometheus: { serviceMonitor: { enabled: true } } }
   destination: { server: https://kubernetes.default.svc, namespace: traefik }
   {{- include "app.sync" . | nindent 2 }}

@@ -11,7 +11,7 @@ Builds the 3-node HA cluster ([ADR 0002](../docs/decisions/0002-three-control-pl
 | `40-verify.yml` | Mac | VIP answers, 3 control planes Ready, 3 etcd members, 3 kube-vip pods, site 200 |
 | `01-os-prep.yml` | nodes | Optional hardening: ufw default-deny with cluster ports, SSH keys only. Not in `site.yml`; test on one node first |
 
-Versions and addresses: [`group_vars/all.yml`](group_vars/all.yml). Everything is pinned (Kubernetes, kube-vip, Flannel, charts).
+Versions and addresses: [`inventory/group_vars/all.yml`](inventory/group_vars/all.yml). Everything is pinned (Kubernetes, kube-vip, Flannel, charts).
 
 ## Run
 

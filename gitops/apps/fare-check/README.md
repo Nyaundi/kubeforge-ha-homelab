@@ -1,6 +1,8 @@
 # fare-check
 
-Source: private repo Nyaundi/fare-check. Public at fare.njsafaris.com via the Cloudflare Tunnel.
+Source: private repo Nyaundi/fare-check. Public at **https://farecheck.co.ke** through its own tunnel
+`farecheck-prod` (`tunnel.yaml`). `fare.njsafaris.com` on the shared tunnel is retired after cutover.
+Operations: [runbook](../../../docs/runbooks/fare-check.md). Design: [ADR 0017](../../../docs/decisions/0017-fare-check-production-edge.md).
 Runs in **demo mode** (`FC_DEMO=1`): OTP codes are shown on screen. Do not remove it before Gate 0
 (lawyer, ODPC registration) and a real SMS sender. See docs/product/dating-scam-registry.md.
 

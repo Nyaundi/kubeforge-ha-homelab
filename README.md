@@ -33,6 +33,7 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 - [x] Ubuntu, static IPs, SSH keys on all nodes
 - [x] kubeadm cluster: 1 control plane + 2 workers, Flannel ([build log](docs/build-log.md) #15–18)
 - [x] Blog live at [njsafaris.com](https://njsafaris.com) through a Cloudflare Tunnel: [runbook](docs/runbooks/blog-and-cloudflare-tunnel.md), site in [`blog/`](blog), manifests in [`k8s/`](k8s). Domain is temporary ([ADR 0013](docs/decisions/0013-temporary-blog-domain.md))
+- [x] FareCheck live at [farecheck.co.ke](https://farecheck.co.ke): own Cloudflare zone and tunnel, WAF and rate limits, CloudNativePG, Trivy in CI. [Runbook](docs/runbooks/fare-check.md), [ADR 0017](docs/decisions/0017-fare-check-production-edge.md)
 - [x] Interim monitoring (Prometheus, Grafana) and an external uptime check: [runbook](docs/runbooks/monitoring.md)
 - [x] 3 control planes behind kube-vip VIP `192.168.1.10`, stacked etcd, built with Ansible in [`ansible/`](ansible) ([build log](docs/build-log.md) #48–53)
 - [ ] Failover test passed (one node down, API and site stay up)

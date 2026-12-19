@@ -1,0 +1,53 @@
+# Dedicated Cloudflare Tunnel "farecheck-prod" (farecheck.co.ke, www.farecheck.co.ke).
+# Separate from the shared cloudflared/kubeforge tunnel (njsafaris.com) so the production
+# product has its own credential, failure domain and blast radius. ADR 0017.
+# Routes live in the Cloudflare dashboard; the token is the SealedSecret fare-check-tunnel-token.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: fare-check-tunnel, labels: { app.kubernetes.io/name: fare-check-tunnel } }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector: { matchLabels: { app.kubernetes.io/name: fare-check-tunnel } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: fare-check-tunnel } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: { type: RuntimeDefault } }
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app.kubernetes.io/name: fare-check-tunnel } } }
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:2026.12.1
+          args: [tunnel, --no-autoupdate, --metrics, "0.0.0.0:2000", run]
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom: { secretKeyRef: { name: fare-check-tunnel-token, key: token } }
+          ports: [{ name: metrics, containerPort: 2000 }]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          readinessProbe: { httpGet: { path: /ready, port: metrics }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /ready, port: metrics }, initialDelaySeconds: 10, periodSeconds: 10, failureThreshold: 3 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: fare-check-tunnel-metrics, labels: { app.kubernetes.io/name: fare-check-tunnel } }
+spec:
+  selector: { app.kubernetes.io/name: fare-check-tunnel }
+  ports: [{ name: metrics, port: 2000, targetPort: metrics }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: fare-check-tunnel }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app.kubernetes.io/name: fare-check-tunnel } }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: { name: fare-check-tunnel }
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: fare-check-tunnel } }
+  endpoints: [{ port: metrics, interval: 30s }]

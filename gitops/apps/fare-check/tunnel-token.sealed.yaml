@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: fare-check-tunnel-token
+  namespace: fare-check
+spec:
+  encryptedData:
+    token: AgABK3SoziTebYTdLCmSJA8CNRtemS0Qc78foMvQwWiZbDjfE7xMjXHkAz2CaVKo6wuGB+QZ0wEv7ZLv6Y3J8131Ja/r84Cb5HoTCUuDoIgjql0R/zJ9wzjwq5DvKOyEO+Uln9pP8fKgVV08zkY0B7Y996ca2Elv+zPTDY+EQJDGyl5zE2P7mvnyJMqLWn4RlA4KYrZlHbHp+zpwo/iUV8ndWwEdL/QtwlyFyuVq8/TzWEUJWMnSpQmzZu3UytVmLQENtvhZa6lU8IiB1iCTbQzI/eUeLNwWXFa/ky7MguHhcoXrwAWK3jBj6cQ4wFBM1Q6UM8oXh+8SCrx5j8W/L1+gkMhlGQOUqUblnk3MFqEd7F024nH+IX1nSC0vUmJ1jRfkIwDAv22vqvitbPF8pVmc2UGRnX0Gr+FVtru4i/y7R7VNjcvxWJ3q6qBqqEpt3IqNirzjTdM2r97XtqaAGu/HxBSffuJMCwPjQfa6CdMtZiFxYi361JTvyeiXbIHxzUixQnP2APcmVVRTRvh0P3x74U62+hYCzUNNz31enN2Gv7hELW4YLZNGOna3SkS944CL9lCu+lNSCrAvzfmZrlYQ1gxCt890hhwrZJeh8uoDq//HK/WZKpTBpR+i4qQD1z8Yfuf3QSaEnAWa3X5U87uTnzdBqHBVY55pDOprlby871V0Rnye9dqfgfeoDGQ9IN5x9YXNdjheA6RIpD71H+1JyDlnVK8tl5/98qRrjBkgA/OxZSTXKaRf8WbvPtxt2G2XAuS4vlyn/Kj6Vbe7c2lQxahzNkY82vikJW9RHO09I8CFnzXMAe7+Q6gpO7PnVXz8BGTfRiqO+S9XiE9J9C+UF6+gFfPx2IUvYbvp6sP+6W8l9iD84eFpukJSqlE9QC1fnLRzCZrLP7imnwpQ+kxxMHYzoAHPVx5yHH+YhlLuTTz7JdjKE1i/
+  template:
+    metadata:
+      name: fare-check-tunnel-token
+      namespace: fare-check

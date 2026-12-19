@@ -4,4 +4,4 @@ resources: [namespace.yaml, deployment.yaml]
 images:
   - name: ghcr.io/nyaundi/njtours-landing
     # Immutable tag from the landing-image workflow run summary.
-    newTag: sha-PENDING
+    newTag: sha-8aeb48ded9eaf525d41b65527328eb9b94e88b08

@@ -22,3 +22,7 @@ kubectl create secret generic fare-check -n fare-check --dry-run=client -o yaml 
 3. Cloudflare dashboard → the tunnel → Public hostname `fare.njsafaris.com` → `http://fare-check.fare-check.svc.cluster.local`.
 
 FC_HMAC_KEY must never change once real reports exist: every stored hash depends on it. Back it up offline.
+
+## Shipping a new version
+1. Merge a PR on Nyaundi/fare-check. The `image` workflow builds `ghcr.io/nyaundi/fare-check:sha-<commit>`.
+2. Run `scripts/ship-fare-check.sh --merge` here. It bumps `newTag` to the newest green build, opens a PR and merges it, and Argo rolls it out. Leave out `--merge` to review the PR first.

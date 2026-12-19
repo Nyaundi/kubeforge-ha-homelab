@@ -1,0 +1,7 @@
+# Extend the default rules; SealedSecrets hold ciphertext only the in-cluster controller can decrypt.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "SealedSecret ciphertext"
+paths = ['''(^|/)[^/]*sealed[^/]*\.ya?ml$''']

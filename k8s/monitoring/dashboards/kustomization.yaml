@@ -7,3 +7,8 @@ configMapGenerator:
     options:
       disableNameSuffixHash: true
       labels: { grafana_dashboard: "1" }
+  - name: dashboard-fare-check
+    files: [fare-check.json]
+    options:
+      disableNameSuffixHash: true
+      labels: { grafana_dashboard: "1" }

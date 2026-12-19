@@ -11,7 +11,6 @@ spec:
     metadata: { labels: { app.kubernetes.io/name: fare-check } }
     spec:
       automountServiceAccountToken: false
-      imagePullSecrets: [{ name: ghcr-pull }]        # private GHCR image; SealedSecret, see README.md
       securityContext: { runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: { type: RuntimeDefault } }
       topologySpreadConstraints:
         - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app.kubernetes.io/name: fare-check } } }

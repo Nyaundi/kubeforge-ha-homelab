@@ -35,3 +35,4 @@ FareCheck started as a demo on `fare.njsafaris.com`, routed through the shared `
 - Free-plan rate limiting counts per Cloudflare data centre and allows only a 10 s block. It slows abuse; it does not stop a distributed attack. The app limits are per pod (2 pods), so the effective limit is up to 2×.
 - Everything still runs on one home cluster with one home uplink. Cloudflare absorbs floods at the edge, but a power or ISP cut takes the service down. Uptime is "homelab", not SLA.
 - Remotely managed tunnel routes live in the Cloudflare dashboard, not in git (same trade-off as ADR 0007). This ADR records them.
+- Changing nameservers for a `.co.ke` domain is slow and out of our hands (registrar → KENIC, then a 24 h delegation TTL). Observed 2026-12-19, see the runbook's "Known issue". Any future NS or DNSSEC change needs a planned window.

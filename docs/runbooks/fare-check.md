@@ -71,3 +71,23 @@ Cloudflare → Tunnels → `kubeforge` → Public hostnames → delete `fare.njs
 - Never paste phone numbers, OTPs, M-Pesa codes or tokens into issues, logs or chat.
 - Logs contain the client /24 network, country, user agent and referer only.
 - Data requests and takedowns: see `docs/privacy.md` in the app repo.
+
+## Known issue: .co.ke nameserver changes are slow (2026-12-19)
+
+**What happened.** The farecheck.co.ke nameservers were changed to Cloudflare (`rajeev`/`tani.ns.cloudflare.com`) in the HostAfrica panel at about 07:35 UTC. At 07:55 UTC the .co.ke registry (KENIC) still delegated to `dan1–4.host-ww.net`. HostAfrica support said changes "usually reach the registry within a few hours" and quoted 24–48 h for propagation.
+
+**Why it is slower than .com.** For .com, the registrar (Namecheap, GoDaddy) sends the change to Verisign over EPP in real time, and Verisign publishes zone updates within about a minute. For .co.ke the path is registrar → KENIC. How often HostAfrica submits changes and how often KENIC republishes the .co.ke zone is not under our control (and not verified here). After the registry updates, resolvers can still hold the old NS for up to the delegation TTL: **86400 s (24 h)**.
+
+**What we control:** nothing on the cluster side. The tunnel and Cloudflare zone are ready and wait for delegation.
+
+**Check (the registry, not a cache):**
+```bash
+dig +norec NS farecheck.co.ke @ns.anycast.kenic.or.ke
+```
+Done when it shows the Cloudflare nameservers and Cloudflare marks the zone **Active**.
+
+**Rules:**
+- DNSSEC stays off at the registrar until the zone is Active. Then enable it in Cloudflare and paste the DS record into HostAfrica.
+- Keep `fare.njsafaris.com` serving until farecheck.co.ke is verified.
+- If it is not done after 24 h, escalate to HostAfrica with the `dig` output above.
+- Plan launches (e.g. the X thread) for after cutover, not on the day of an NS change.

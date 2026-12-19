@@ -47,4 +47,5 @@ jobs:
           output: trivy-config.txt
       - name: Summary
         if: always()
-        run: { echo '```'; cat trivy-config.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          { echo '```'; cat trivy-config.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

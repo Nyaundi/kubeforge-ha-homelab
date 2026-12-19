@@ -2,8 +2,10 @@ name: pr-title
 
 # Conventional Commits PR titles (feat:, fix:, docs:, ci:, ...). Merge commits carry the title,
 # so history reads as a changelog.
+# pull_request, not pull_request_target: GitHub blocks _target on public repos by
+# default, and a title check needs no secrets or write access.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:

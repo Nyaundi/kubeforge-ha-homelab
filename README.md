@@ -83,6 +83,10 @@ bash scripts/ha/40-verify.sh && bash scripts/ha/50-failover-test.sh
 - `k3s-3` has 8 GB until the SO-DIMM goes in; a control plane uses ~1.5–2 GB of it.
 - Losing two nodes loses etcd quorum and the API.
 
+## CI
+
+Every PR runs yamllint, kubeconform on every rendered app, helm lint, Trivy config, terraform validate, shellcheck, actionlint, CodeQL (workflows), gitleaks, dependency review and a link check. Catalogue and local commands: [docs/ci.md](docs/ci.md).
+
 ## Decision log
 
 See [docs/decisions](docs/decisions). Each ADR has four parts: problem, decision, alternatives rejected, risk.

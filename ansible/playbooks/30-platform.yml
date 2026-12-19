@@ -23,7 +23,7 @@
       ansible.builtin.command: kubectl wait --for=condition=Ready nodes --all --timeout=300s
       changed_when: false
 
-    - name: Spread CoreDNS across nodes (build-log #43)
+    - name: "Spread CoreDNS across nodes (build-log #43)"
       ansible.builtin.command: >-
         kubectl -n kube-system patch deploy coredns --type merge -p
         '{"spec":{"template":{"spec":{"topologySpreadConstraints":[{"maxSkew":1,"topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"k8s-app":"kube-dns"}}}]}}}}'

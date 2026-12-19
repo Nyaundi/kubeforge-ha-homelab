@@ -62,7 +62,7 @@
       ansible.builtin.systemd: { name: multipathd, enabled: false, state: stopped }
       failed_when: false
 
-    - name: Check for Docker's containerd.io (k3s-1, #31)
+    - name: "Check for Docker's containerd.io (k3s-1, #31)"
       ansible.builtin.command: dpkg -s containerd.io
       register: containerd_io
       changed_when: false

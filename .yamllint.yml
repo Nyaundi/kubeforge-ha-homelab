@@ -1,0 +1,16 @@
+extends: default
+ignore: |
+  blog/themes/
+  **/charts/
+  **/templates/
+rules:
+  line-length: disable
+  document-start: disable
+  comments: { min-spaces-from-content: 1 }
+  comments-indentation: disable
+  truthy: { check-keys: false }
+  indentation: { spaces: consistent, indent-sequences: whatever }
+  braces: { max-spaces-inside: 1 }
+  brackets: { max-spaces-inside: 1 }
+  colons: { max-spaces-after: -1 }   # column-aligned tables in gitops/root/values.yaml
+  commas: { max-spaces-after: -1 }

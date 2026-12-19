@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: fare-check
+# sealed-secrets.yaml must be created first (README.md); it is not in Git until then.
+resources: [namespace.yaml, sealed-secrets.yaml, database.yaml, app.yaml]
+images:
+  - name: ghcr.io/nyaundi/fare-check
+    newTag: sha-529a53e167fb930cfe0ffe483962be29ae724485

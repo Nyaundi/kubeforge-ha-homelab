@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: landing
+  namespace: landing
+  labels: {app.kubernetes.io/name: landing}
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app.kubernetes.io/name: landing}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: landing}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app.kubernetes.io/name: landing}
+      containers:
+        - name: nginx
+          image: ghcr.io/nyaundi/njtours-landing   # tag set in kustomization.yaml
+          ports: [{name: http, containerPort: 8080}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: landing
+  namespace: landing
+spec:
+  selector: {app.kubernetes.io/name: landing}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: landing
+  namespace: landing
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: landing}
+---
+# Only cloudflared may reach the landing page. NOTE: Flannel does not enforce NetworkPolicy;
+# this takes effect only after moving to a CNI that does (Cilium/Calico). Kept so the intent is in Git.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: landing-from-cloudflared-only
+  namespace: landing
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: landing}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: cloudflared}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: cloudflared}
+      ports: [{port: 8080}]

@@ -1,4 +1,4 @@
-baseURL = "https://njsafaris.com/"
+baseURL = "https://blog.njsafaris.com/"
 languageCode = "en"
 title = "KubeForge: HA Kubernetes homelab"
 enableRobotsTXT = true

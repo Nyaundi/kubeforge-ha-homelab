@@ -8,7 +8,11 @@ RUN git init -q . \
  && git checkout -q FETCH_HEAD \
  && rm -rf .git .github build.py README.md .gitignore \
  # build.py used a placeholder domain; canonical/og/sitemap/robots must name the real host.
- && grep -rlF 'https://www.njtoursandtravels.co.ke' . | xargs sed -i 's#https://www.njtoursandtravels.co.ke#https://njsafaris.com#g'
+ && grep -rlF 'https://www.njtoursandtravels.co.ke' . | xargs sed -i 's#https://www.njtoursandtravels.co.ke#https://njsafaris.com#g' \
+ # Version CSS/JS URLs: the blog used to own /css/style.css on this host and Cloudflare
+ # cached it for 7 days, so an unversioned URL can serve the wrong stylesheet.
+ && v=$(echo "${NJTOURS_REF}" | cut -c1-7) \
+ && sed -i -E "s#(href=\"css/style\.css)\"#\1?v=$v\"#; s#(src=\"js/main\.js)\"#\1?v=$v\"#" ./*.html
 
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine3.24
 USER root

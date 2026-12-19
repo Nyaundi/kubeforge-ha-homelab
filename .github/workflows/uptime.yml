@@ -1,6 +1,6 @@
 name: uptime
 
-# External uptime check for the blog. Runs on GitHub's runners, outside the
+# External uptime check for the N&J Tours landing page and the blog. Runs on GitHub's runners, outside the
 # homelab, so it still reports when the whole cluster or the house is down.
 # Down: opens (or comments on) one issue labelled `outage`. Up again: closes it.
 # GitHub cron is best effort: runs can start late or be skipped under load.
@@ -24,26 +24,40 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      URLS: >-
-        https://njsafaris.com/
-        https://www.njsafaris.com/
-        https://njsafaris.com/posts/homelab-status-december-2026/
+      # One check per line: URL|expected status|body marker (200) or Location prefix (3xx).
+      # The apex is the N&J Tours landing page; the blog moved to blog.njsafaris.com
+      # and old /posts/ URLs on the apex 301 there. Checking the redirect keeps
+      # old links (X, LinkedIn, Medium) from breaking without anyone noticing.
+      CHECKS: |
+        https://njsafaris.com/|200|N&amp;J Tours
+        https://www.njsafaris.com/|200|N&amp;J Tours
+        https://blog.njsafaris.com/|200|KubeForge
+        https://blog.njsafaris.com/posts/homelab-status-december-2026/|200|KubeForge
+        https://njsafaris.com/posts/homelab-status-december-2026/|301|https://blog.njsafaris.com/posts/homelab-status-december-2026/
     steps:
       - name: Probe
         id: probe
         run: |
           set -u
           failed=""
-          for url in $URLS; do
+          while IFS='|' read -r url want marker; do
+            [ -n "$url" ] || continue
             ok=0
             for _ in 1 2 3; do
-              code=$(curl -sS -o body.html -w '%{http_code}' --max-time 15 "$url" || echo 000)
-              if [ "$code" = 200 ] && grep -q 'KubeForge' body.html; then ok=1; break; fi
+              out=$(curl -sS -o body.html -w '%{http_code} %{redirect_url}' --max-time 15 "$url" || echo "000 ")
+              code=${out%% *}; loc=${out#* }
+              if [ "$code" = "$want" ]; then
+                case "$want" in
+                  2*) grep -qF "$marker" body.html && ok=1 ;;
+                  3*) [ "${loc#"$marker"}" != "$loc" ] && ok=1 ;;
+                esac
+              fi
+              [ "$ok" = 1 ] && break
               sleep 10
             done
-            echo "$url -> $code"
+            echo "$url -> $code (want $want) ${loc:-}"
             [ "$ok" = 1 ] || failed="$failed $url($code)"
-          done
+          done <<< "$CHECKS"
           echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
 
       - name: Open or update outage issue

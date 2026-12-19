@@ -1,0 +1,50 @@
+name: trivy-config
+
+# Trivy misconfiguration scan of Kubernetes manifests.
+#  - gitops/apps/fare-check (production): HIGH/CRITICAL fails the build.
+#  - everything else: reported in the job summary, not blocking (known findings tracked
+#    in docs/runbooks/security-scanning.md).
+on:
+  push:
+    branches: [main]
+    paths: ["gitops/**", "k8s/**", ".github/workflows/trivy-config.yml"]
+  pull_request:
+    paths: ["gitops/**", "k8s/**", ".github/workflows/trivy-config.yml"]
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fare-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Trivy config (blocking) - fare-check
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: gitops/apps/fare-check
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  all-manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Trivy config (report only) - gitops + k8s
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          skip-dirs: ansible,terraform,blog,landing,practice,scripts,docs
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+          output: trivy-config.txt
+      - name: Summary
+        if: always()
+        run: { echo '```'; cat trivy-config.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

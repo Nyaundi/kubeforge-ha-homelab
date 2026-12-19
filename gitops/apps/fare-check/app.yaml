@@ -1,5 +1,5 @@
-# Public via the Cloudflare Tunnel: route fare.njsafaris.com -> http://fare-check.fare-check.svc.cluster.local
-# in the Cloudflare dashboard (routes are not in Git, ADR 0007).
+# Public via the dedicated tunnel farecheck-prod (tunnel.yaml): farecheck.co.ke + www -> this Service.
+# fare.njsafaris.com on the shared tunnel is the pre-launch URL, removed after cutover (ADR 0017).
 apiVersion: apps/v1
 kind: Deployment
 metadata: { name: fare-check, labels: { app.kubernetes.io/name: fare-check } }
@@ -58,6 +58,9 @@ spec:
     - from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cloudflared } }
           podSelector: { matchLabels: { app.kubernetes.io/name: cloudflared } }
+      ports: [{ port: 8080 }]
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: fare-check-tunnel } }   # farecheck.co.ke
       ports: [{ port: 8080 }]
     - from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }

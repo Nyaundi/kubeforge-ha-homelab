@@ -1,6 +1,6 @@
 # NJ Tours & Travels landing page (github.com/Nyaundi/NJtours), served at https://njsafaris.com/.
 # Pinned to a commit; bump NJTOURS_REF to ship site changes.
-FROM alpine/git:v2.49.1 AS src
+FROM alpine/git:v2.56.1 AS src
 ARG NJTOURS_REF=f7b6a49361442b04706ddafd0bd6a93b492b289a
 WORKDIR /src
 RUN git init -q . \

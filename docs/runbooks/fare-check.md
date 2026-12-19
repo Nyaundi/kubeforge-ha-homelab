@@ -74,7 +74,7 @@ Cloudflare → Tunnels → `kubeforge` → Public hostnames → delete `fare.njs
 
 ## Known issue: .co.ke nameserver changes are slow (2026-12-19)
 
-**What happened.** The farecheck.co.ke nameservers were changed to Cloudflare (`rajeev`/`tani.ns.cloudflare.com`) in the HostAfrica panel at about 07:35 UTC. At 07:55 UTC the .co.ke registry (KENIC) still delegated to `dan1–4.host-ww.net`. HostAfrica support said changes "usually reach the registry within a few hours" and quoted 24–48 h for propagation.
+**What happened.** The farecheck.co.ke nameservers were changed to Cloudflare (`rajeev`/`tani.ns.cloudflare.com`) in the HostAfrica panel at about 07:35 UTC. At 07:55 UTC the .co.ke registry (KENIC) still delegated to `dan1–4.host-ww.net`. HostAfrica support first said "a few hours", then corrected it to **2 to 24 hours** for the update.
 
 **Why it is slower than .com.** For .com, the registrar (Namecheap, GoDaddy) sends the change to Verisign over EPP in real time, and Verisign publishes zone updates within about a minute. For .co.ke the path is registrar → KENIC. How often HostAfrica submits changes and how often KENIC republishes the .co.ke zone is not under our control (and not verified here). After the registry updates, resolvers can still hold the old NS for up to the delegation TTL: **86400 s (24 h)**.
 

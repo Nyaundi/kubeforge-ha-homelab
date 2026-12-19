@@ -17,11 +17,12 @@ spec:
       containers:
         - name: fare-check
           image: ghcr.io/nyaundi/fare-check   # tag set in kustomization.yaml
-          ports: [{ name: http, containerPort: 8080 }]
+          ports: [{ name: http, containerPort: 8080 }, { name: metrics, containerPort: 9090 }]
           env:
             - name: DATABASE_URL
               valueFrom: { secretKeyRef: { name: fare-check-db-app, key: uri } }   # written by CNPG
             - { name: FC_ADDR, value: ":8080" }
+            - { name: FC_METRICS_ADDR, value: ":9090" }
             # Demo: OTP shown on screen, amber banner. Remove only after Gate 0 and a real SMS sender.
             - { name: FC_DEMO, value: "1" }
           envFrom: [{ secretRef: { name: fare-check } }]   # FC_HMAC_KEY / FC_ADMIN_TOKEN
@@ -34,10 +35,10 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: { name: fare-check }
+metadata: { name: fare-check, labels: { app.kubernetes.io/name: fare-check } }
 spec:
   selector: { app.kubernetes.io/name: fare-check }
-  ports: [{ name: http, port: 80, targetPort: http }]
+  ports: [{ name: http, port: 80, targetPort: http }, { name: metrics, port: 9090, targetPort: metrics }]
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -58,3 +59,13 @@ spec:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cloudflared } }
           podSelector: { matchLabels: { app.kubernetes.io/name: cloudflared } }
       ports: [{ port: 8080 }]
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 9090 }]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: { name: fare-check }
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: fare-check } }
+  endpoints: [{ port: metrics, interval: 30s }]

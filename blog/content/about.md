@@ -9,4 +9,8 @@ The rule for this project is that I make every decision myself and write it down
 
 This site is itself running on the cluster: an nginx pod, reached through a Cloudflare Tunnel, with no ports open on my home router.
 
-Find me on [GitHub](https://github.com/Nyaundi).
+## Contact
+
+- GitHub: [github.com/Nyaundi](https://github.com/Nyaundi)
+- X: [@nyaundi_devops](https://x.com/nyaundi_devops)
+- Medium: [medium.com/@jamesmabuka260](https://medium.com/@jamesmabuka260)

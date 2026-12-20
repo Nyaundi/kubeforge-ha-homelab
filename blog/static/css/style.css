@@ -23,3 +23,7 @@ blockquote{margin:0;padding-left:1rem;border-left:3px solid var(--accent);color:
 /* Figures: diagrams are 1600 px wide; scale to the column. */
 article img { display: block; max-width: 100%; height: auto; margin: 1.5rem 0; border-radius: 8px; }
 article table { display: block; max-width: 100%; overflow-x: auto; }
+
+.social a{margin-right:.9rem;white-space:nowrap}
+.author-box{margin-top:2.5rem;padding:1rem 1.25rem;border:1px solid var(--rule);border-radius:8px}
+.author-box p{margin:.3rem 0}

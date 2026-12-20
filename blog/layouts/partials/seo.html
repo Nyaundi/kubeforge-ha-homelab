@@ -1,0 +1,39 @@
+{{- $desc := "" -}}
+{{- with .Description }}{{ $desc = . }}{{ else }}{{ with .Summary }}{{ $desc = . | plainify | truncate 160 }}{{ else }}{{ $desc = site.Params.description }}{{ end }}{{ end -}}
+{{- $img := (.Params.image | default site.Params.image) | absURL -}}
+{{- $p := site.Params -}}
+{{- $same := slice -}}
+{{- with $p.githubProfile }}{{ $same = $same | append . }}{{ end -}}
+{{- with $p.x }}{{ $same = $same | append (printf "https://x.com/%s" .) }}{{ end -}}
+{{- with $p.linkedin }}{{ $same = $same | append . }}{{ end -}}
+{{- with $p.medium }}{{ $same = $same | append . }}{{ end -}}
+{{- $person := dict "@type" "Person" "name" $p.author "jobTitle" $p.role "url" ("about/" | absURL) "sameAs" $same "homeLocation" (dict "@type" "Place" "name" $p.location) -}}
+<meta name="description" content="{{ $desc }}">
+<meta name="author" content="{{ $p.author }}">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+{{ with .Params.tags }}<meta name="keywords" content="{{ delimit . ", " }}">{{ end }}
+<link rel="canonical" href="{{ .Permalink }}">
+<meta property="og:title" content="{{ .Title }}">
+<meta property="og:type" content="{{ if .IsPage }}article{{ else }}website{{ end }}">
+<meta property="og:url" content="{{ .Permalink }}">
+<meta property="og:description" content="{{ $desc }}">
+<meta property="og:site_name" content="{{ site.Title }}">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="{{ $img }}">
+<meta property="og:image:alt" content="{{ .Title }}">
+{{ if .IsPage }}<meta property="article:published_time" content="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">
+<meta property="article:modified_time" content="{{ .Lastmod.Format "2006-01-02T15:04:05Z07:00" }}">
+<meta property="article:author" content="{{ "about/" | absURL }}">
+{{ range .Params.tags }}<meta property="article:tag" content="{{ . }}">
+{{ end }}{{ end -}}
+<meta name="twitter:card" content="summary_large_image">
+{{ with $p.x }}<meta name="twitter:site" content="@{{ . }}"><meta name="twitter:creator" content="@{{ . }}">{{ end }}
+<meta name="twitter:title" content="{{ .Title }}">
+<meta name="twitter:description" content="{{ $desc }}">
+<meta name="twitter:image" content="{{ $img }}">
+{{ if .IsPage -}}
+<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "BlogPosting" "headline" .Title "description" $desc "image" $img "datePublished" (.Date.Format "2006-01-02") "dateModified" (.Lastmod.Format "2006-01-02") "inLanguage" "en" "keywords" (delimit (.Params.tags | default slice) ", ") "author" $person "publisher" $person "mainEntityOfPage" .Permalink | jsonify | safeJS }}</script>
+{{- else if .IsHome -}}
+<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "WebSite" "name" site.Title "url" site.BaseURL "description" $p.description "inLanguage" "en" "author" $person | jsonify | safeJS }}</script>
+<script type="application/ld+json">{{ (merge $person (dict "@context" "https://schema.org")) | jsonify | safeJS }}</script>
+{{- end }}

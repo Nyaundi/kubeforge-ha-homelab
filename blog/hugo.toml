@@ -8,6 +8,14 @@ enableRobotsTXT = true
   author = "James Rayan"
   role = "Platform & DevOps engineer"
   github = "https://github.com/Nyaundi/kubeforge-ha-homelab"
+  # Author profiles: shown on every page and linked as schema.org sameAs. Empty = hidden.
+  githubProfile = "https://github.com/Nyaundi"
+  x = "nyaundi_devops"
+  linkedin = ""
+  medium = "https://medium.com/@jamesmabuka260"
+  location = "Nairobi, Kenya"
+  # Default share image (posts can set `image` in front matter).
+  image = "images/kubeforge-ha-homelab/hero-cluster.png"
 
 [markup.goldmark.renderer]
   unsafe = false
@@ -18,6 +26,10 @@ enableRobotsTXT = true
 
 [outputs]
   home = ["HTML", "RSS"]
+
+[sitemap]
+  changefreq = "weekly"
+  priority = 0.5
 
 [permalinks]
   posts = "/posts/:slug/"

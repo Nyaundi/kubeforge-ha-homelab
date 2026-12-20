@@ -1,0 +1,2 @@
+{{- $p := site.Params -}}
+<span class="social">{{ with $p.githubProfile }}<a href="{{ . }}" rel="me">GitHub</a>{{ end }}{{ with $p.x }}<a href="https://x.com/{{ . }}" rel="me">X @{{ . }}</a>{{ end }}{{ with $p.linkedin }}<a href="{{ . }}" rel="me">LinkedIn</a>{{ end }}{{ with $p.medium }}<a href="{{ . }}" rel="me">Medium</a>{{ end }}</span>

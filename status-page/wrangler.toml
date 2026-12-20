@@ -1,4 +1,5 @@
 name = "farecheck-status"
+account_id = "8cb5ca338b9b78f8f87c99a88b8d28a4"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
@@ -11,7 +12,7 @@ crons = ["* * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "farecheck-status"
-database_id = "REPLACE_AFTER_CREATE"
+database_id = "cde5e580-88cf-47e9-b53b-559e471cd2b5"
 
 [vars]
 SITE = "https://farecheck.co.ke"

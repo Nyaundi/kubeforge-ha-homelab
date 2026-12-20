@@ -74,6 +74,10 @@ spec:
       valuesObject:
         preUpgradeChecker: { jobEnabled: false }    # pre-upgrade hook job fights Argo CD sync
         persistence: { defaultClass: true, defaultClassReplicaCount: 2, reclaimPolicy: Retain }
+        # 1.13 creates internal policies by default; they predate longhorn-global-manager and
+        # would cut its traffic once NetworkPolicy is enforced (kube-router). Longhorn is
+        # privileged infrastructure; isolation is enforced at the app namespaces instead.
+        networkPolicies: { enabled: false, restrictInternalTraffic: false }
         defaultSettings:
           defaultReplicaCount: 2
           storageMinimalAvailablePercentage: 15
@@ -88,6 +92,18 @@ spec:
     syncOptions: [CreateNamespace=true, ServerSideApply=true]
     managedNamespaceMetadata:
       labels: { pod-security.kubernetes.io/enforce: privileged }   # manager needs host access
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-router
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "0" }
+spec:
+  project: default
+  source: { repoURL: {{ $v.repoURL }}, targetRevision: {{ $v.revision }}, path: gitops/platform/kube-router }
+  destination: { server: https://kubernetes.default.svc, namespace: kube-system }
+  {{- include "app.sync" . | nindent 2 }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application

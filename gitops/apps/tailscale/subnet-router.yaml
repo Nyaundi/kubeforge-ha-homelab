@@ -1,0 +1,40 @@
+# Tailscale subnet router (ADR 0016 phase 2): reach *.lab.njsafaris.com and the
+# API VIP from outside the LAN. Userspace networking, so no NET_ADMIN and it fits
+# the restricted Pod Security profile. Advertises two /32s only, not the whole LAN:
+#   192.168.1.40  Traefik (all *.lab apps)
+#   192.168.1.10  kube-vip API endpoint (kubectl)
+# Routes must be approved once in the Tailscale admin console (or by an autoApprovers ACL).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: subnet-router
+spec:
+  replicas: 1            # one node identity; tailscaled state is per-instance
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: subnet-router } }
+  template:
+    metadata:
+      labels: { app: subnet-router }
+    spec:
+      serviceAccountName: tailscale
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: tailscale
+          image: tailscale/tailscale:v1.106.6
+          env:
+            - { name: TS_USERSPACE, value: "true" }
+            - { name: TS_KUBE_SECRET, value: tailscale-state }
+            - { name: TS_HOSTNAME, value: kubeforge }
+            - { name: TS_ROUTES, value: "192.168.1.40/32,192.168.1.10/32" }
+            - name: TS_AUTHKEY
+              valueFrom: { secretKeyRef: { name: tailscale-auth, key: TS_AUTHKEY, optional: true } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }

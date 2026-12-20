@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: tailscale-auth
+  namespace: tailscale
+spec:
+  encryptedData:
+    TS_AUTHKEY: AgCOahGkP3kQCufgz5lzOXEKLzs3Hz3f96aqK0VVOvAjhXqu2AFZHYApQcndl76EYxJUxCkIOn4TwcLnU7tVwKY8efrknEwbSLcFcCSx5zvoHpwBECmOiN9Er5lyb/+hWdKk+2WmwtxmEnZqkmGUkxYOVu9gQzun2XzfREcnT6kOikEVkU8NgnrvS7S86HpTjgAvNHvAGNDbfOvdS1Xjlrvyh5toyVDHrYa6huDUXv+9V6/2ZS4G3tlyxPiDcZbfb+am/CErZzyksvWoGgzf8vmOMONSFmUsxPgHbKNqMxza6AK+DDZ0eZrjQiZDyumIOZ0w/UyqUJnfp8LABkNfh/AAqoHKpNNaMA+9k8i2K7c/PLQTf8FMg0hDliWKplEXc7d5AOO6ejrer9uX+wOONaEFTfGgBZOlu25KsV3RaA3ADEK5RV5oWS5fQqI+NVechhbka7JBOUYyd9druRhp4Jo8BFaQ2Ey/Jecsxyq4MDlUv9hB9Lzfg2hokCqApZGPqIMiuJtIxAIwHScGvnGWDKDDXR4HkiNE/XEmMhYjCjutIeaJLfxs2PCJ1Xlj5RwE5cfJ4DesXAPpQXPDC0eebsDkesj2vmkRmH4hXNIGr6lWfFTobmo3LzprstHh3JRh9yF9qfRnwIrT+pyTiiTWpsCSgviGKG7j3HPp6l8A+L1RHgTRoJb7SZnKib4+h6NXCPCsU39/cHNlX9EL/ZtMrpuFTkWH1MoXXKtCBG7G3/EUGFPY3c2Gl6XhHPyWN7ohMM2bpLFbB2KHkgR8sSsqEg==
+  template:
+    metadata:
+      name: tailscale-auth
+      namespace: tailscale

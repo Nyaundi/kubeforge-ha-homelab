@@ -13,4 +13,5 @@ This site is itself running on the cluster: an nginx pod, reached through a Clou
 
 - GitHub: [github.com/Nyaundi](https://github.com/Nyaundi)
 - X: [@nyaundi_devops](https://x.com/nyaundi_devops)
+- LinkedIn: [james-nyaundi-devops](https://www.linkedin.com/in/james-nyaundi-devops/)
 - Medium: [medium.com/@jamesmabuka260](https://medium.com/@jamesmabuka260)

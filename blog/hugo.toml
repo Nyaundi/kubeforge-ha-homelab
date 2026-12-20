@@ -11,7 +11,7 @@ enableRobotsTXT = true
   # Author profiles: shown on every page and linked as schema.org sameAs. Empty = hidden.
   githubProfile = "https://github.com/Nyaundi"
   x = "nyaundi_devops"
-  linkedin = ""
+  linkedin = "https://www.linkedin.com/in/james-nyaundi-devops/"
   medium = "https://medium.com/@jamesmabuka260"
   location = "Nairobi, Kenya"
   # Default share image (posts can set `image` in front matter).

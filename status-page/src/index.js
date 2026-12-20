@@ -1,0 +1,268 @@
+// FareCheck status page: status.farecheck.co.ke
+//
+// Two independent signal sources, so the page stays truthful when the homelab is down:
+//   1. External probes (this Worker's cron, every minute, from Cloudflare's network).
+//   2. Internal telemetry pushed by a CronJob in the cluster that reads Prometheus
+//      (the same data Grafana shows). If pushes stop, those components go "unknown"
+//      and the page says monitoring is delayed instead of showing stale green.
+//
+// Only operational signals are public. Business metrics (lookups, reports, flags,
+// countries) stay in Grafana.
+
+const COMPONENTS = [
+  { id: "website", name: "Website", desc: "farecheck.co.ke pages", source: "probe" },
+  { id: "api", name: "Lookups & reports", desc: "Application readiness", source: "probe" },
+  { id: "database", name: "Database", desc: "Postgres replicas", source: "push" },
+  { id: "errors", name: "Error rate", desc: "Share of requests failing (5xx)", source: "push" },
+  { id: "latency", name: "Response time", desc: "p95 server latency", source: "push" },
+  { id: "hosting", name: "Hosting", desc: "Nairobi Kubernetes cluster", source: "push" },
+];
+const PUSH_STALE_S = 300;
+const DAYS = 90;
+const RETAIN_S = 92 * 86400;
+
+const minute = (t = Date.now()) => Math.floor(t / 60000) * 60;
+
+// ---------- probes ----------
+async function probe(url, timeoutMs = 10000) {
+  const t0 = Date.now();
+  try {
+    const r = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { "user-agent": "farecheck-status/1" },
+      cf: { cacheTtl: 0 },
+    });
+    const ms = Date.now() - t0;
+    if (r.status !== 200) return { state: "down", value: ms };
+    return { state: ms > 4000 ? "degraded" : "ok", value: ms };
+  } catch {
+    return { state: "down", value: Date.now() - t0 };
+  }
+}
+
+async function runProbes(env) {
+  const ts = minute();
+  // Retry once before calling something down: one dropped packet is not an outage.
+  const check = async (url) => {
+    let r = await probe(url);
+    if (r.state === "down") r = await probe(url);
+    return r;
+  };
+  const [web, api] = await Promise.all([check(env.SITE + "/"), check(env.SITE + "/readyz")]);
+  await writeChecks(env, ts, { website: web, api });
+  // Prune roughly once an hour.
+  if (ts % 3600 === 0) await env.DB.prepare("DELETE FROM checks WHERE ts < ?").bind(ts - RETAIN_S).run();
+}
+
+async function writeChecks(env, ts, map) {
+  const stmt = env.DB.prepare(
+    "INSERT OR REPLACE INTO checks (ts, component, state, value) VALUES (?, ?, ?, ?)"
+  );
+  await env.DB.batch(
+    Object.entries(map).map(([c, r]) => stmt.bind(ts, c, r.state, r.value ?? null))
+  );
+}
+
+// ---------- push from the cluster ----------
+function num(v, lo, hi) {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= lo && n <= hi ? n : null;
+}
+
+function classify(p) {
+  const out = {};
+  const db = num(p.db_ready, 0, 16), dbWant = num(p.db_instances, 1, 16);
+  if (db !== null && dbWant !== null)
+    out.database = { state: db === 0 ? "down" : db < dbWant ? "degraded" : "ok", value: db };
+  const er = num(p.error_ratio, 0, 1);
+  if (er !== null) out.errors = { state: er >= 0.1 ? "down" : er >= 0.02 ? "degraded" : "ok", value: er };
+  const p95 = num(p.p95_seconds, 0, 600);
+  if (p95 !== null) out.latency = { state: p95 >= 3 ? "down" : p95 >= 1 ? "degraded" : "ok", value: p95 * 1000 };
+  const n = num(p.nodes_ready, 0, 64), nWant = num(p.nodes_total, 1, 64);
+  if (n !== null && nWant !== null)
+    out.hosting = { state: n * 2 <= nWant ? "down" : n < nWant ? "degraded" : "ok", value: n };
+  return out;
+}
+
+async function timingSafeEqual(a, b) {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  return crypto.subtle.timingSafeEqual(ha, hb);
+}
+
+async function authed(req, secret) {
+  const h = req.headers.get("authorization") || "";
+  return !!secret && h.startsWith("Bearer ") && (await timingSafeEqual(h.slice(7), secret));
+}
+
+async function handlePush(req, env) {
+  if (!(await authed(req, env.PUSH_TOKEN))) return new Response("unauthorized", { status: 401 });
+  const body = await req.text();
+  if (body.length > 4096) return new Response("too large", { status: 413 });
+  let p;
+  try { p = JSON.parse(body); } catch { return new Response("bad json", { status: 400 }); }
+  const ts = minute();
+  const map = classify(p);
+  if (Object.keys(map).length) await writeChecks(env, ts, map);
+  await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('last_push', ?)").bind(String(ts)).run();
+  return Response.json({ ok: true, accepted: Object.keys(map) });
+}
+
+// ---------- incidents (admin) ----------
+async function handleIncident(req, env) {
+  if (!(await authed(req, env.ADMIN_TOKEN))) return new Response("unauthorized", { status: 401 });
+  const i = await req.json().catch(() => null);
+  if (!i) return new Response("bad json", { status: 400 });
+  const now = Math.floor(Date.now() / 1000);
+  const statusOk = ["investigating", "identified", "monitoring", "resolved"].includes(i.status);
+  if (!statusOk) return new Response("bad status", { status: 400 });
+  if (i.id) {
+    await env.DB.prepare(
+      "UPDATE incidents SET status=?, body=COALESCE(?, body), updated=?, resolved=CASE WHEN ?='resolved' THEN ? ELSE resolved END WHERE id=?"
+    ).bind(i.status, i.body ?? null, now, i.status, now, i.id).run();
+    return Response.json({ ok: true, id: i.id });
+  }
+  if (!i.title || !["degraded", "down"].includes(i.impact)) return new Response("bad incident", { status: 400 });
+  const r = await env.DB.prepare(
+    "INSERT INTO incidents (title, impact, status, body, started, updated) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(String(i.title).slice(0, 200), i.impact, i.status, String(i.body || "").slice(0, 4000), now, now).run();
+  return Response.json({ ok: true, id: r.meta.last_row_id });
+}
+
+// ---------- read model ----------
+async function snapshot(env) {
+  const now = minute();
+  const since = now - DAYS * 86400;
+  const [latest, daily, lastPush, incidents] = await Promise.all([
+    env.DB.prepare(
+      "SELECT c.component, c.state, c.value, c.ts FROM checks c JOIN (SELECT component, MAX(ts) m FROM checks GROUP BY component) x ON c.component=x.component AND c.ts=x.m"
+    ).all(),
+    env.DB.prepare(
+      `SELECT component, ts/86400 AS day,
+              SUM(state='ok') ok, SUM(state='degraded') deg, SUM(state='down') down
+         FROM checks WHERE ts >= ? GROUP BY component, day`
+    ).bind(since).all(),
+    env.DB.prepare("SELECT v FROM meta WHERE k='last_push'").first("v"),
+    env.DB.prepare(
+      "SELECT id, title, impact, status, body, started, updated, resolved FROM incidents WHERE started >= ? ORDER BY started DESC LIMIT 20"
+    ).bind(now - 30 * 86400).all(),
+  ]);
+  const pushAge = lastPush ? now - Number(lastPush) : Infinity;
+  const stale = pushAge > PUSH_STALE_S;
+  const byComp = Object.fromEntries(latest.results.map((r) => [r.component, r]));
+  const today = Math.floor(now / 86400);
+  const comps = COMPONENTS.map((c) => {
+    const l = byComp[c.id];
+    let state = l ? l.state : "unknown";
+    if (c.source === "push" && stale) state = "unknown";
+    if (c.source === "probe" && l && now - l.ts > 300) state = "unknown";
+    const days = [];
+    let okSum = 0, total = 0;
+    for (let d = today - DAYS + 1; d <= today; d++) {
+      const row = daily.results.find((r) => r.component === c.id && r.day === d);
+      if (!row) { days.push(null); continue; }
+      const n = row.ok + row.deg + row.down;
+      okSum += row.ok + row.deg * 0.5; total += n;
+      days.push({ day: d, up: (row.ok + row.deg * 0.5) / n, deg: row.deg, down: row.down });
+    }
+    return { ...c, state, value: l?.value ?? null, uptime: total ? okSum / total : null, days };
+  });
+  const open = incidents.results.filter((i) => i.status !== "resolved");
+  const worst = comps.some((c) => c.state === "down") || open.some((i) => i.impact === "down")
+    ? "down"
+    : comps.some((c) => c.state === "degraded") || open.length ? "degraded" : "ok";
+  return { generated: now, overall: worst, monitoring_delayed: stale, components: comps, incidents: incidents.results };
+}
+
+// ---------- page ----------
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const LABEL = { ok: "Operational", degraded: "Degraded", down: "Outage", unknown: "No data" };
+const BANNER = { ok: "All systems operational", degraded: "Some systems are degraded", down: "Service disruption" };
+const fmtDay = (d) => new Date(d * 86400000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Nairobi" });
+const fmtTime = (t) => new Date(t * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Nairobi" }) + " EAT";
+
+function bar(d) {
+  if (!d) return `<i class="b none" title="No data"></i>`;
+  const cls = d.down > 2 ? "down" : d.deg > 5 || d.down > 0 ? "deg" : "ok";
+  return `<i class="b ${cls}" title="${fmtDay(d.day)}: ${(d.up * 100).toFixed(2)}% up"></i>`;
+}
+
+function render(s) {
+  const comps = s.components.map((c) => `
+    <section class="comp">
+      <div class="row"><div><h3>${esc(c.name)}</h3><p>${esc(c.desc)}</p></div>
+        <span class="pill ${c.state}">${LABEL[c.state]}</span></div>
+      <div class="bars" role="img" aria-label="${esc(c.name)} uptime, last ${DAYS} days">${c.days.map(bar).join("")}</div>
+      <div class="foot"><span>${DAYS} days ago</span><span>${c.uptime === null ? "No data yet" : (c.uptime * 100).toFixed(2) + "% uptime"}</span><span>Today</span></div>
+    </section>`).join("");
+  const inc = s.incidents.length
+    ? s.incidents.map((i) => `<article class="inc ${i.status === "resolved" ? "res" : i.impact}">
+        <h4>${esc(i.title)}</h4><p class="meta">${esc(i.status)} · ${fmtTime(i.started)}${i.resolved ? " · resolved " + fmtTime(i.resolved) : ""}</p>
+        ${i.body ? `<p>${esc(i.body)}</p>` : ""}</article>`).join("")
+    : `<p class="muted">No incidents in the last 30 days.</p>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FareCheck Status</title><meta name="description" content="Live status and uptime for FareCheck.">
+<meta http-equiv="refresh" content="60">
+<style>
+:root{--bg:#fff;--fg:#0d0d0d;--mut:#6e6e80;--line:#ececf1;--ok:#10a37f;--deg:#f5a524;--down:#ef4444;--none:#e5e5ea}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0d0d;--fg:#ececf1;--mut:#9a9aa6;--line:#26262b;--none:#2a2a30}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 20px 64px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px}
+header a{color:var(--fg);text-decoration:none;font-weight:600;font-size:18px}
+.banner{border-radius:12px;padding:18px 20px;font-weight:600;font-size:17px;color:#fff;margin-bottom:12px}
+.banner.ok{background:var(--ok)}.banner.degraded{background:var(--deg)}.banner.down{background:var(--down)}
+.note{color:var(--mut);font-size:13px;margin:0 0 28px}
+.comp{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h3{margin:0;font-size:15px}.row p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.pill.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.pill.degraded{color:#b7791f;background:color-mix(in srgb,var(--deg) 15%,transparent)}
+.pill.down{color:var(--down);background:color-mix(in srgb,var(--down) 12%,transparent)}
+.pill.unknown{color:var(--mut);background:var(--line)}
+.bars{display:flex;gap:2px;margin:14px 0 6px;height:32px}
+.b{flex:1;border-radius:2px;background:var(--none)}.b.ok{background:var(--ok)}.b.deg{background:var(--deg)}.b.down{background:var(--down)}
+.foot{display:flex;justify-content:space-between;color:var(--mut);font-size:12px}
+h2{font-size:16px;margin:36px 0 12px}
+.inc{border-left:3px solid var(--deg);padding:4px 0 4px 14px;margin-bottom:16px}.inc.down{border-color:var(--down)}.inc.res{border-color:var(--line)}
+.inc h4{margin:0}.meta,.muted{color:var(--mut);font-size:13px;margin:2px 0}
+footer{margin-top:40px;color:var(--mut);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+footer a{color:var(--mut)}
+@media(max-width:600px){.bars{gap:1px}}
+</style></head><body><main>
+<header><a href="https://farecheck.co.ke">FareCheck</a><span class="muted">Status</span></header>
+<div class="banner ${s.overall}">${BANNER[s.overall]}</div>
+<p class="note">${s.monitoring_delayed ? "Internal monitoring is delayed; website checks from outside our network are still live. " : ""}Updated ${fmtTime(s.generated)}. Checked every minute from Cloudflare's network.</p>
+${comps}
+<h2>Incidents</h2>${inc}
+<footer><span>Hosted independently of FareCheck's servers.</span><a href="/api/status.json">JSON</a></footer>
+</main></body></html>`;
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method === "POST" && url.pathname === "/api/push") return handlePush(req, env);
+    if (req.method === "POST" && url.pathname === "/api/incidents") return handleIncident(req, env);
+    if (req.method !== "GET" && req.method !== "HEAD") return new Response("method not allowed", { status: 405 });
+    const sec = {
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+      "cache-control": "public, max-age=30",
+    };
+    if (url.pathname === "/api/status.json")
+      return Response.json(await snapshot(env), { headers: { ...sec, "access-control-allow-origin": "*" } });
+    if (url.pathname === "/") return new Response(render(await snapshot(env)), { headers: { ...sec, "content-type": "text/html; charset=utf-8" } });
+    if (url.pathname === "/healthz") return new Response("ok");
+    return new Response("not found", { status: 404, headers: sec });
+  },
+  async scheduled(_ev, env, ctx) {
+    ctx.waitUntil(runProbes(env));
+  },
+};

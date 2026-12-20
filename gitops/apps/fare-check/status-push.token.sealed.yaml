@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: status-push-token
+  namespace: fare-check
+spec:
+  encryptedData:
+    PUSH_TOKEN: AgA3xshjLljkCrLBk2KF9Feh1JLgqU4TfFY/f9kQ0QHOgFD89e1/kWGDLbHAwqDnCQWTN1pY1SvEFWJ1alI79j5ggLD7nEt/F/rygOYDwIHgbKlezlMglbV+lx09fbxEucqVIIltWdugw0xgrT543e5g9KI41VTavGHHFZkvDn752a5HQsRrpLWJyGho3KT+FG5vUy1+S2qDtTqbUebSsVvxlozy6aLLReYPNzaTKEuRuc9FSZLJcjrbJMCBA6dHa+7kZNQMmBxk9xSHn8rUU+BNsDt7yX8lnv11YYsQVLzyvx+ovsUj/dymObFVdHOo58JmbbxyInbGoqv6OhaHqZEuXkPRTcnFUkNMik9WPpfDV88ey7gVps/BfAVxjaGEasisMf9rslHayQ3C4ceXHPEGD4SrT3qEZZTDy/h4/K6odBVT44t3NTLHVnqfJKVPhwxgfUfw29iARyXloZQXphiwoIH8vSAZL9eP5htdpkYct4on2VCo0/Q+suJExJAhFZxh14Nz2Nt5KrudekjjWytLdlcDn+za8rfwgUSdKksj01Ra9pRdstXcRkQGzmOwrgDJiFlMATmptIKx8bxMnyoPUJzGkgQoRSUJ06ktIpe1XQqIvF3O5szdEA63DxwF8YgvLORPJhRA6aShVBWF4EiG58Wyrdms/mqr6Y5onbuNvIKIVXenycJNlO7J8iGcAAhvkvFhbwQzp+gxarPuHSILmjp4QEt1SH2YYk0HTXznoUL5GbrXblEhvEiuJ3oRyJdjFZc0vyWWE/4E1uKP/Tft
+  template:
+    metadata:
+      name: status-push-token
+      namespace: fare-check

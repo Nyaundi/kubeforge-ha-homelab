@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img">
+<title>Physical layout: router with DHCP reservations, three nodes, MacBook workstation</title>
+<defs>
+  <radialGradient id="glow" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#1b2a4a"/><stop offset="1" stop-color="#0b1220"/></radialGradient>
+  <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="url(#glow)"/>
+<polygon points="883.2,498.0 992.4,561.0 914.4,606.0 805.3,543.0" fill="#000" opacity="0.28"/>
+<polygon points="820.9,543.0 914.4,597.0 914.4,580.8 820.9,526.8" fill="#8d8f91" stroke="#ffffff" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="976.8,561.0 914.4,597.0 914.4,580.8 976.8,544.8" fill="#b7b8bc" stroke="#ffffff" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="883.2,490.8 976.8,544.8 914.4,580.8 820.9,526.8" fill="#e5e7eb" stroke="#ffffff" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="834.9,543.0 839.6,545.7 839.6,542.1 834.9,539.4" fill="#4ade80" opacity="1"/>
+<polygon points="845.8,549.3 850.5,552.0 850.5,548.4 845.8,545.7" fill="#4ade80" opacity="1"/>
+<polygon points="856.7,555.6 861.4,558.3 861.4,554.7 856.7,552.0" fill="#4ade80" opacity="1"/>
+<polygon points="867.6,561.9 872.3,564.6 872.3,561.0 867.6,558.3" fill="#4ade80" opacity="1"/>
+<polygon points="878.6,568.2 883.2,570.9 883.2,567.3 878.6,564.6" fill="#4ade80" opacity="1"/>
+<line x1="887.1" y1="502.1" x2="887.1" y2="455.2" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+<line x1="957.3" y1="542.5" x2="957.3" y2="495.8" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+<polygon points="914.4,246.0 1046.9,322.5 953.4,376.5 820.9,300.0" fill="#000" opacity="0.28"/>
+<polygon points="836.5,300.0 953.4,367.5 953.4,360.3 836.5,292.8" fill="#5f656e" stroke="#bdc3cc" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1031.3,322.5 953.4,367.5 953.4,360.3 1031.3,315.3" fill="#7b838e" stroke="#bdc3cc" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="914.4,247.8 1031.3,315.3 953.4,360.3 836.5,292.8" fill="#9aa4b2" stroke="#bdc3cc" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="912.9,261.1 1007.9,316.0 969.0,338.5 873.9,283.6" fill="#2a3140" opacity="1"/>
+<polygon points="912.9,266.3 998.6,315.8 993.9,318.5 908.2,269.0" fill="#3b4456" opacity="1"/>
+<polygon points="904.3,271.3 990.0,320.8 985.3,323.5 899.6,274.0" fill="#3b4456" opacity="1"/>
+<polygon points="895.7,276.2 981.4,325.7 976.8,328.4 891.0,278.9" fill="#3b4456" opacity="1"/>
+<polygon points="887.1,281.2 972.9,330.7 968.2,333.4 882.5,283.9" fill="#3b4456" opacity="1"/>
+<polygon points="899.6,305.6 930.8,323.6 916.7,331.7 885.6,313.7" fill="#7d8796" opacity="1"/>
+<polygon points="914.4,247.8 1031.3,315.3 1048.5,219.0 931.6,151.5" fill="#8b95a3" stroke="#adb4be" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="922.2,243.3 1026.6,303.6 1040.7,221.7 936.2,161.4" fill="#0d1526" opacity="1"/>
+<polygon points="942.3,175.9 1010.9,215.5 1010.9,219.1 942.3,179.5" fill="#2dd4bf" opacity="0.85"/>
+<polygon points="940.1,188.9 987.2,216.1 987.2,219.7 940.1,192.5" fill="#94a3b8" opacity="0.85"/>
+<polygon points="937.9,201.9 997.9,236.5 997.9,240.1 937.9,205.5" fill="#94a3b8" opacity="0.85"/>
+<polygon points="935.6,214.8 969.9,234.6 969.9,238.2 935.6,218.4" fill="#2dd4bf" opacity="0.85"/>
+<polygon points="933.4,227.8 986.6,258.5 986.6,262.1 933.4,231.4" fill="#94a3b8" opacity="0.85"/>
+<polygon points="1132.6,354.0 1241.8,417.0 1124.9,484.5 1015.7,421.5" fill="#000" opacity="0.28"/>
+<polygon points="1031.3,421.5 1124.9,475.5 1124.9,452.1 1031.3,398.1" fill="#1a1d21" stroke="#75777c" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1226.2,417.0 1124.9,475.5 1124.9,452.1 1226.2,393.6" fill="#22252b" stroke="#75777c" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1132.6,339.6 1226.2,393.6 1124.9,452.1 1031.3,398.1" fill="#2b2f36" stroke="#75777c" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1042.2,422.4 1045.4,424.2 1045.4,411.6 1042.2,409.8" fill="#15181d" opacity="1"/>
+<polygon points="1049.3,426.4 1052.4,428.2 1052.4,415.6 1049.3,413.8" fill="#15181d" opacity="1"/>
+<polygon points="1056.3,430.5 1059.4,432.3 1059.4,419.7 1056.3,417.9" fill="#15181d" opacity="1"/>
+<polygon points="1063.3,434.6 1066.4,436.4 1066.4,423.8 1063.3,421.9" fill="#15181d" opacity="1"/>
+<polygon points="1070.3,438.6 1073.4,440.4 1073.4,427.8 1070.3,426.0" fill="#15181d" opacity="1"/>
+<polygon points="1077.3,442.6 1080.4,444.4 1080.4,431.8 1077.3,430.0" fill="#15181d" opacity="1"/>
+<polygon points="1084.3,446.7 1087.4,448.5 1087.4,435.9 1084.3,434.1" fill="#15181d" opacity="1"/>
+<polygon points="1106.1,454.8 1112.4,458.4 1112.4,454.8 1106.1,451.2" fill="#60a5fa" opacity="1"/>
+<polygon points="1132.6,357.4 1163.8,375.4 1159.2,378.1 1128.0,360.1" fill="#c62828" opacity="1"/>
+<polygon points="1304.1,453.0 1413.2,516.0 1296.3,583.5 1187.2,520.5" fill="#000" opacity="0.28"/>
+<polygon points="1202.8,520.5 1296.3,574.5 1296.3,551.1 1202.8,497.1" fill="#1a1d21" stroke="#75777c" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1397.7,516.0 1296.3,574.5 1296.3,551.1 1397.7,492.6" fill="#22252b" stroke="#75777c" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1304.1,438.6 1397.7,492.6 1296.3,551.1 1202.8,497.1" fill="#2b2f36" stroke="#75777c" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1213.7,521.4 1216.8,523.2 1216.8,510.6 1213.7,508.8" fill="#15181d" opacity="1"/>
+<polygon points="1220.7,525.4 1223.8,527.2 1223.8,514.6 1220.7,512.8" fill="#15181d" opacity="1"/>
+<polygon points="1227.7,529.5 1230.9,531.3 1230.9,518.7 1227.7,516.9" fill="#15181d" opacity="1"/>
+<polygon points="1234.8,533.5 1237.9,535.4 1237.9,522.8 1234.8,520.9" fill="#15181d" opacity="1"/>
+<polygon points="1241.8,537.6 1244.9,539.4 1244.9,526.8 1241.8,525.0" fill="#15181d" opacity="1"/>
+<polygon points="1248.8,541.6 1251.9,543.4 1251.9,530.8 1248.8,529.0" fill="#15181d" opacity="1"/>
+<polygon points="1255.8,545.7 1258.9,547.5 1258.9,534.9 1255.8,533.1" fill="#15181d" opacity="1"/>
+<polygon points="1277.6,553.8 1283.9,557.4 1283.9,553.8 1277.6,550.2" fill="#a78bfa" opacity="1"/>
+<polygon points="1304.1,456.4 1335.3,474.4 1330.6,477.1 1299.4,459.1" fill="#c62828" opacity="1"/>
+<polygon points="1132.6,678.0 1265.2,754.5 1171.6,808.5 1039.1,732.0" fill="#000" opacity="0.28"/>
+<polygon points="1054.7,732.0 1171.6,799.5 1171.6,792.3 1054.7,724.8" fill="#5f656e" stroke="#bdc3cc" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1249.6,754.5 1171.6,799.5 1171.6,792.3 1249.6,747.3" fill="#7b838e" stroke="#bdc3cc" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1132.6,679.8 1249.6,747.3 1171.6,792.3 1054.7,724.8" fill="#9aa4b2" stroke="#bdc3cc" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1131.1,693.1 1226.2,748.0 1187.2,770.5 1092.1,715.6" fill="#2a3140" opacity="1"/>
+<polygon points="1131.1,698.3 1216.8,747.8 1212.2,750.5 1126.4,701.0" fill="#3b4456" opacity="1"/>
+<polygon points="1122.5,703.3 1208.3,752.8 1203.6,755.5 1117.8,706.0" fill="#3b4456" opacity="1"/>
+<polygon points="1113.9,708.2 1199.7,757.7 1195.0,760.4 1109.3,710.9" fill="#3b4456" opacity="1"/>
+<polygon points="1105.4,713.2 1191.1,762.7 1186.4,765.4 1100.7,715.9" fill="#3b4456" opacity="1"/>
+<polygon points="1117.8,737.6 1149.0,755.6 1135.0,763.7 1103.8,745.7" fill="#7d8796" opacity="1"/>
+<polygon points="1132.6,679.8 1249.6,747.3 1266.7,651.0 1149.8,583.5" fill="#8b95a3" stroke="#adb4be" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1140.4,675.3 1244.9,735.6 1258.9,653.7 1154.5,593.4" fill="#0d1526" opacity="1"/>
+<polygon points="1160.6,607.9 1229.1,647.5 1229.1,651.1 1160.6,611.5" fill="#94a3b8" opacity="0.85"/>
+<polygon points="1158.3,620.9 1205.5,648.1 1205.5,651.7 1158.3,624.5" fill="#94a3b8" opacity="0.85"/>
+<polygon points="1156.1,633.9 1216.1,668.5 1216.1,672.1 1156.1,637.5" fill="#94a3b8" opacity="0.85"/>
+<polygon points="1153.9,646.8 1188.2,666.6 1188.2,670.2 1153.9,650.4" fill="#94a3b8" opacity="0.85"/>
+<polygon points="1151.7,659.8 1204.8,690.5 1204.8,694.1 1151.7,663.4" fill="#94a3b8" opacity="0.85"/>
+<path d="M894.9,333.8 L820.9,417.0 L902.7,518.2" fill="none" stroke="#2dd4bf" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M1078.1,448.5 L930.0,534.0" fill="none" stroke="#60a5fa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<path d="M1249.6,547.5 L961.2,552.0" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+<line x1="1085.9" y1="705.0" x2="930.0" y2="579.0" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 6"/>
+<polygon points="930.0,201.0 1475.6,516.0 1296.3,619.5 750.7,304.5" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-linejoin="round" opacity="1"/>
+<text xml:space="preserve" x="856.0" y="388.6" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#2dd4bf" text-anchor="middle" opacity="1">k3s-1  .11</text>
+<text xml:space="preserve" x="1046.9" y="498.9" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#60a5fa" text-anchor="middle" opacity="1">k3s-2  .12</text>
+<text xml:space="preserve" x="1218.4" y="597.9" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="18" font-weight="600" fill="#a78bfa" text-anchor="middle" opacity="1">k3s-3  .13</text>
+<text xml:space="preserve" x="852.1" y="607.8" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#e2e8f0" text-anchor="middle" opacity="1">router · DHCP bindings · gw .1</text>
+<text xml:space="preserve" x="1089.8" y="811.6" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#94a3b8" text-anchor="middle" opacity="1">MacBook · workstation only</text>
+<text xml:space="preserve" x="1089.8" y="831.4" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="14" font-weight="400" fill="#94a3b8" text-anchor="middle" opacity="1">Ansible · kubectl · kubeseal</text>
+<text xml:space="preserve" x="70.0" y="90.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="44" font-weight="800" fill="#e2e8f0" text-anchor="start" opacity="1">Physical layout</text>
+<text xml:space="preserve" x="70.0" y="128.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" font-weight="500" fill="#94a3b8" text-anchor="start" opacity="1">Wired, fixed addresses, VIP .10 and MetalLB .40–.49 kept for services</text>
+<text xml:space="preserve" x="70.0" y="720.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="700" fill="#94a3b8" text-anchor="start" opacity="1">Node</text>
+<text xml:space="preserve" x="190.0" y="720.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#94a3b8" text-anchor="start" opacity="1">Machine</text>
+<text xml:space="preserve" x="560.0" y="720.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="700" fill="#94a3b8" text-anchor="start" opacity="1">RAM</text>
+<text xml:space="preserve" x="680.0" y="720.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="700" fill="#94a3b8" text-anchor="start" opacity="1">Disk</text>
+<text xml:space="preserve" x="70.0" y="754.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">k3s-1</text>
+<text xml:space="preserve" x="190.0" y="754.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">HP EliteBook 840 G5, i7-8650U</text>
+<text xml:space="preserve" x="560.0" y="754.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">16 GB</text>
+<text xml:space="preserve" x="680.0" y="754.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">468 G NVMe</text>
+<text xml:space="preserve" x="70.0" y="788.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">k3s-2</text>
+<text xml:space="preserve" x="190.0" y="788.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">ThinkCentre M720q, i5-8500T</text>
+<text xml:space="preserve" x="560.0" y="788.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">16 GB</text>
+<text xml:space="preserve" x="680.0" y="788.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">238 G NVMe</text>
+<text xml:space="preserve" x="70.0" y="822.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">k3s-3</text>
+<text xml:space="preserve" x="190.0" y="822.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">ThinkCentre M720q, i5 8th gen</text>
+<text xml:space="preserve" x="560.0" y="822.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">8 GB</text>
+<text xml:space="preserve" x="680.0" y="822.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">218 G SATA</text>
+<text xml:space="preserve" x="70.0" y="870.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="600" fill="#fbbf24" text-anchor="start" opacity="1">k3s-1 battery reads 0%: a charger flicker reboots it</text>
+</svg>

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img">
+<title>Control plane: three stacked-etcd nodes with kube-vip holding the API VIP</title>
+<defs>
+  <radialGradient id="glow" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#1b2a4a"/><stop offset="1" stop-color="#0b1220"/></radialGradient>
+  <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="url(#glow)"/>
+<polygon points="800.0,321.5 976.7,423.5 800.0,525.5 623.3,423.5" fill="#000" opacity="0.28"/>
+<polygon points="638.1,423.5 800.0,517.0 800.0,491.5 638.1,398.0" fill="#131922" stroke="#6d737d" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="961.9,423.5 800.0,517.0 800.0,491.5 961.9,398.0" fill="#18202c" stroke="#6d737d" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="800.0,304.5 961.9,398.0 800.0,491.5 638.1,398.0" fill="#1f2937" stroke="#6d737d" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="667.5,398.0 800.0,474.5 800.0,452.4 667.5,375.9" fill="#0c3a34" stroke="#669790" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="932.5,398.0 800.0,474.5 800.0,452.4 932.5,375.9" fill="#104c44" stroke="#669790" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="800.0,299.4 932.5,375.9 800.0,452.4 667.5,375.9" fill="#145f55" stroke="#669790" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="667.5,375.9 800.0,452.4 800.0,426.9 667.5,350.4" fill="#11544c" stroke="#6cb2a9" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="932.5,375.9 800.0,452.4 800.0,426.9 932.5,350.4" fill="#176d63" stroke="#6cb2a9" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="800.0,273.9 932.5,350.4 800.0,426.9 667.5,350.4" fill="#1d897c" stroke="#6cb2a9" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="726.4,350.4 800.0,392.9 800.0,374.2 726.4,331.7" fill="#1b8376" stroke="#76e3d5" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="873.6,350.4 800.0,392.9 800.0,374.2 873.6,331.7" fill="#24a998" stroke="#76e3d5" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="800.0,289.2 873.6,331.7 800.0,374.2 726.4,331.7" fill="#2dd4bf" stroke="#76e3d5" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<text xml:space="preserve" x="800.0" y="474.5" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="20" font-weight="800" fill="#2dd4bf" text-anchor="middle" opacity="1">k3s-1 · holds VIP</text>
+<polygon points="535.0,474.5 711.7,576.5 535.0,678.5 358.3,576.5" fill="#000" opacity="0.28"/>
+<polygon points="373.0,576.5 535.0,670.0 535.0,644.5 373.0,551.0" fill="#131922" stroke="#6d737d" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="696.9,576.5 535.0,670.0 535.0,644.5 696.9,551.0" fill="#18202c" stroke="#6d737d" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="535.0,457.5 696.9,551.0 535.0,644.5 373.0,551.0" fill="#1f2937" stroke="#6d737d" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="402.5,551.0 535.0,627.5 535.0,605.4 402.5,528.9" fill="#1a2d45" stroke="#7589a2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="667.5,551.0 535.0,627.5 535.0,605.4 667.5,528.9" fill="#223b59" stroke="#7589a2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="535.0,452.4 667.5,528.9 535.0,605.4 402.5,528.9" fill="#2b4a70" stroke="#7589a2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="402.5,528.9 535.0,605.4 535.0,579.9 402.5,503.4" fill="#264264" stroke="#819ec2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="667.5,528.9 535.0,605.4 535.0,579.9 667.5,503.4" fill="#315581" stroke="#819ec2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="535.0,426.9 667.5,503.4 535.0,579.9 402.5,503.4" fill="#3e6ba2" stroke="#819ec2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="461.4,503.4 535.0,545.9 535.0,527.2 461.4,484.7" fill="#3b669b" stroke="#97c4fb" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="608.6,503.4 535.0,545.9 535.0,527.2 608.6,484.7" fill="#4c84c8" stroke="#97c4fb" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="535.0,442.2 608.6,484.7 535.0,527.2 461.4,484.7" fill="#60a5fa" stroke="#97c4fb" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<text xml:space="preserve" x="535.0" y="636.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="20" font-weight="800" fill="#60a5fa" text-anchor="middle" opacity="1">k3s-2</text>
+<polygon points="1065.0,474.5 1241.7,576.5 1065.0,678.5 888.3,576.5" fill="#000" opacity="0.28"/>
+<polygon points="903.1,576.5 1065.0,670.0 1065.0,644.5 903.1,551.0" fill="#131922" stroke="#6d737d" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1227.0,576.5 1065.0,670.0 1065.0,644.5 1227.0,551.0" fill="#18202c" stroke="#6d737d" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1065.0,457.5 1227.0,551.0 1065.0,644.5 903.1,551.0" fill="#1f2937" stroke="#6d737d" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="932.5,551.0 1065.0,627.5 1065.0,605.4 932.5,528.9" fill="#2e2645" stroke="#8a81a2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1197.5,551.0 1065.0,627.5 1065.0,605.4 1197.5,528.9" fill="#3c3159" stroke="#8a81a2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1065.0,452.4 1197.5,528.9 1065.0,605.4 932.5,528.9" fill="#4b3e70" stroke="#8a81a2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="932.5,528.9 1065.0,605.4 1065.0,579.9 932.5,503.4" fill="#423764" stroke="#9f93c2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1197.5,528.9 1065.0,605.4 1065.0,579.9 1197.5,503.4" fill="#564881" stroke="#9f93c2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1065.0,426.9 1197.5,503.4 1065.0,579.9 932.5,503.4" fill="#6c5aa2" stroke="#9f93c2" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="991.4,503.4 1065.0,545.9 1065.0,527.2 991.4,484.7" fill="#67569b" stroke="#c5b3fb" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1138.6,503.4 1065.0,545.9 1065.0,527.2 1138.6,484.7" fill="#856fc8" stroke="#c5b3fb" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<polygon points="1065.0,442.2 1138.6,484.7 1065.0,527.2 991.4,484.7" fill="#a78bfa" stroke="#c5b3fb" stroke-width="0.8" stroke-linejoin="round" opacity="1"/>
+<text xml:space="preserve" x="1065.0" y="636.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="20" font-weight="800" fill="#a78bfa" text-anchor="middle" opacity="1">k3s-3</text>
+<line x1="800" y1="387" x2="535" y2="540" stroke="#4ade80" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" opacity="0.9"/>
+<line x1="535" y1="540" x2="1065" y2="540" stroke="#4ade80" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" opacity="0.9"/>
+<line x1="1065" y1="540" x2="800" y2="387" stroke="#4ade80" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round" opacity="0.9"/>
+<rect x="644.8" y="155.0" width="310.4" height="41.8" rx="22.0" fill="#3e2f09" stroke="#fbbf24" stroke-width="1.5"/>
+<text xml:space="preserve" x="800.0" y="184.7" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="22" font-weight="600" fill="#fbbf24" text-anchor="middle" opacity="1">VIP 192.168.1.10:6443</text>
+<line x1="800" y1="201" x2="800" y2="330" stroke="#fbbf24" stroke-width="3" marker-end="url(#arr)"/>
+<rect x="70" y="214" width="22" height="22" rx="4" fill="#2dd4bf"/>
+<text xml:space="preserve" x="104.0" y="230.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="500" fill="#e2e8f0" text-anchor="start" opacity="1">kube-vip static pod (one wins the lease)</text>
+<rect x="70" y="250" width="22" height="22" rx="4" fill="#1d897c"/>
+<text xml:space="preserve" x="104.0" y="266.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="500" fill="#e2e8f0" text-anchor="start" opacity="1">apiserver · scheduler · controller-manager</text>
+<rect x="70" y="286" width="22" height="22" rx="4" fill="#145f55"/>
+<text xml:space="preserve" x="104.0" y="302.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="500" fill="#e2e8f0" text-anchor="start" opacity="1">etcd member (stacked)</text>
+<rect x="70" y="322" width="22" height="22" rx="4" fill="#4ade80"/>
+<text xml:space="preserve" x="104.0" y="338.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="500" fill="#e2e8f0" text-anchor="start" opacity="1">etcd peer traffic, quorum 2 of 3</text>
+<text xml:space="preserve" x="70.0" y="90.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="44" font-weight="800" fill="#e2e8f0" text-anchor="start" opacity="1">HA control plane</text>
+<text xml:space="preserve" x="70.0" y="128.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="500" fill="#94a3b8" text-anchor="start" opacity="1">kubeadm v1.38 · stacked etcd · kube-vip lease plndr-cp-lock + gratuitous ARP</text>
+<text xml:space="preserve" x="70.0" y="800.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#4ade80" text-anchor="start" opacity="1">One node down: VIP moves, etcd keeps quorum, API stays up.</text>
+<text xml:space="preserve" x="70.0" y="834.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#f87171" text-anchor="start" opacity="1">Two nodes down: quorum lost.</text>
+<text xml:space="preserve" x="1530.0" y="834.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="500" fill="#94a3b8" text-anchor="end" opacity="1">kubeconfig → https://192.168.1.10:6443, never a node IP</text>
+</svg>

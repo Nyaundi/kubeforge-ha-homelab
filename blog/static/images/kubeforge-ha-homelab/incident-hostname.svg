@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" width="1600" height="720" role="img">
+<title>Incident 2026-12-20: cloud-init reset k3s-1's hostname to k8s-1</title>
+<defs>
+  <radialGradient id="glow" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#1b2a4a"/><stop offset="1" stop-color="#0b1220"/></radialGradient>
+  <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="url(#glow)"/>
+<text xml:space="preserve" x="60.0" y="70.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="800" fill="#e2e8f0" text-anchor="start" opacity="1">Incident · 20 December 2026</text>
+<text xml:space="preserve" x="60.0" y="106.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="500" fill="#94a3b8" text-anchor="start" opacity="1">Power loss, a reboot, and cloud-init's idea of the hostname</text>
+<rect x="60" y="200" width="220" height="170" rx="14" fill="#16213a" stroke="#fbbf24" stroke-width="2"/>
+<rect x="60" y="200" width="6" height="170" rx="3" fill="#fbbf24"/>
+<text xml:space="preserve" x="82.0" y="234.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">Power lost</text>
+<text xml:space="preserve" x="82.0" y="262.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">k3s-1 battery</text>
+<text xml:space="preserve" x="82.0" y="286.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">reads 0%: no</text>
+<text xml:space="preserve" x="82.0" y="310.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">buffer at all</text>
+<rect x="316" y="200" width="220" height="170" rx="14" fill="#16213a" stroke="#fbbf24" stroke-width="2"/>
+<rect x="316" y="200" width="6" height="170" rx="3" fill="#fbbf24"/>
+<text xml:space="preserve" x="338.0" y="234.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">Reboot</text>
+<text xml:space="preserve" x="338.0" y="262.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">cloud-init</text>
+<text xml:space="preserve" x="338.0" y="286.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">set_hostname runs</text>
+<path d="M284,285 L312,285" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="572" y="200" width="220" height="170" rx="14" fill="#16213a" stroke="#f87171" stroke-width="2"/>
+<rect x="572" y="200" width="6" height="170" rx="3" fill="#f87171"/>
+<text xml:space="preserve" x="594.0" y="234.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">Hostname k8s-1</text>
+<text xml:space="preserve" x="594.0" y="262.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">installer name</text>
+<text xml:space="preserve" x="594.0" y="286.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">comes back</text>
+<path d="M540,285 L568,285" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="828" y="200" width="220" height="170" rx="14" fill="#16213a" stroke="#f87171" stroke-width="2"/>
+<rect x="828" y="200" width="6" height="170" rx="3" fill="#f87171"/>
+<text xml:space="preserve" x="850.0" y="234.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">Wrong node</text>
+<text xml:space="preserve" x="850.0" y="262.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">kubelet registers</text>
+<text xml:space="preserve" x="850.0" y="286.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">k8s-1; k3s-1 is</text>
+<text xml:space="preserve" x="850.0" y="310.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">NotReady</text>
+<path d="M796,285 L824,285" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="1084" y="200" width="220" height="170" rx="14" fill="#16213a" stroke="#f87171" stroke-width="2"/>
+<rect x="1084" y="200" width="6" height="170" rx="3" fill="#f87171"/>
+<text xml:space="preserve" x="1106.0" y="234.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">Stranded</text>
+<text xml:space="preserve" x="1106.0" y="262.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">Prometheus</text>
+<text xml:space="preserve" x="1106.0" y="286.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">Argo CD controller</text>
+<text xml:space="preserve" x="1106.0" y="310.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">a CNPG replica</text>
+<path d="M1052,285 L1080,285" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="1340" y="200" width="220" height="170" rx="14" fill="#16213a" stroke="#4ade80" stroke-width="2"/>
+<rect x="1340" y="200" width="6" height="170" rx="3" fill="#4ade80"/>
+<text xml:space="preserve" x="1362.0" y="234.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">Fix</text>
+<text xml:space="preserve" x="1362.0" y="262.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">hostname = inventory</text>
+<text xml:space="preserve" x="1362.0" y="286.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">preserve_hostname:</text>
+<text xml:space="preserve" x="1362.0" y="310.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">true</text>
+<path d="M1308,285 L1336,285" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arr)"/>
+<rect x="60" y="430" width="1480" height="220" rx="14" fill="#0f1a2e" stroke="#334155"/>
+<text xml:space="preserve" x="90.0" y="470.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1"># ansible/playbooks/01-os-prep.yml</text>
+<text xml:space="preserve" x="90.0" y="500.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">- name: Set hostname to the inventory name</text>
+<text xml:space="preserve" x="90.0" y="530.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">  ansible.builtin.hostname:</text>
+<text xml:space="preserve" x="90.0" y="560.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">    name: "{{ inventory_hostname }}"</text>
+<text xml:space="preserve" x="90.0" y="590.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">- name: Stop cloud-init resetting the hostname on boot</text>
+<text xml:space="preserve" x="90.0" y="620.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="17" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">  ansible.builtin.copy: { dest: /etc/cloud/cloud.cfg.d/99-kubeforge-hostname.cfg, content: "preserve_hostname: true" }</text>
+</svg>

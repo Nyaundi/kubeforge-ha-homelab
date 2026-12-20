@@ -3,6 +3,20 @@
 - name: OS baseline
   hosts: control_plane
   tasks:
+    # 2026-12-20: k3s-1 lost power, rebooted, and cloud-init's set_hostname reset it to
+    # the installer name (k8s-1). The kubelet then registered a node that does not exist,
+    # k3s-1 went NotReady, and its stateful pods (Prometheus, Argo CD controller, a CNPG
+    # replica) were stranded. Pin the inventory name and stop cloud-init rewriting it.
+    - name: Set hostname to the inventory name
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    - name: Stop cloud-init resetting the hostname on boot
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud.cfg.d/99-kubeforge-hostname.cfg
+        content: "preserve_hostname: true\n"
+        mode: "0644"
+
     - name: Disable swap now
       ansible.builtin.command: swapoff -a
       changed_when: false

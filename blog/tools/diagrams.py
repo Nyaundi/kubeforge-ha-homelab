@@ -296,7 +296,7 @@ def network():
     zone(s, 40, 500, 760, 440, "PRIVATE", VIOLET)
     card(s, 70, 550, 270, 120, "MacBook at home", ["LAN 192.168.1.0/24", "kubectl, browser"], VIOLET)
     card(s, 70, 770, 270, 120, "MacBook away", ["Tailscale client"], VIOLET)
-    card(s, 420, 750, 360, 160, "Tailscale subnet router", ["Deployment in the cluster,", "userspace, restricted PSS", "routes 192.168.1.40/32", "       192.168.1.10/32"], VIOLET)
+    card(s, 420, 750, 360, 160, "Tailscale subnet router", ["Deployment in the cluster,", "userspace, restricted PSS", "routes .40/32 and .10/32", "ACL: .40:80,443 · .10:6443"], VIOLET)
     arrow(s, [(340, 830), (415, 830)], VIOLET, label="tailnet", lx=378, ly=818)
     card(s, 870, 470, 300, 110, "Traefik  .40", ["MetalLB L2", "*.lab.njsafaris.com"], TEAL)
     card(s, 1220, 470, 310, 110, "kube-vip  .10", ["Kubernetes API :6443"], TEAL)
@@ -307,6 +307,7 @@ def network():
     arrow(s, [(1020, 700), (1300, 700), (1300, 584)], VIOLET)
     arrow(s, [(1100, 580), (1100, 786)], TEAL)
     s.text(1112, 760, "Ingress", 13, TEAL, 600)
+    s.text(870, 935, "NetworkPolicy enforced by kube-router (firewall-only) next to Flannel", 14, TEAL, 600)
     s.save("network-paths")
 
 
@@ -385,9 +386,9 @@ def observability():
     zone(s, 40, 140, 840, 720, "INSIDE THE CLUSTER", TEAL)
     card(s, 70, 190, 360, 140, "Targets", ["node-exporter × 3", "ServiceMonitors: traefik,", "cloudflared, fare-check"], BLUE)
     card(s, 70, 380, 360, 140, "Pod logs", ["Grafana Alloy (Deployment)", "nginx access logs", "+ CF-IPCountry"], BLUE)
-    card(s, 490, 190, 360, 140, "Prometheus", ["kube-prometheus-stack 96.6.0", "7 d / 4 GB, emptyDir", "Alertmanager: off"], TEAL)
+    card(s, 490, 190, 360, 140, "Prometheus", ["kube-prometheus-stack 96.6.0", "30 d on Longhorn, 20 GiB", "Alertmanager: off"], TEAL)
     card(s, 490, 380, 360, 140, "Loki", ["single binary, 7 d", "emptyDir"], TEAL)
-    card(s, 490, 570, 360, 130, "Grafana", ["fare-check dashboard", "blog visitors dashboard"], TEAL)
+    card(s, 490, 570, 360, 130, "Grafana", ["Longhorn 2 GiB volume", "fare-check, blog visitors"], TEAL)
     card(s, 70, 570, 360, 130, "status-push CronJob", ["every minute", "DB · error rate · p95 · nodes", "named User-Agent"], VIOLET)
     arrow(s, [(430, 260), (485, 260)], label="scrape", lx=458, ly=248)
     arrow(s, [(430, 450), (485, 450)], label="push", lx=446, ly=438)

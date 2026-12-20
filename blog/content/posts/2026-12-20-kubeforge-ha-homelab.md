@@ -19,13 +19,13 @@ This post is the whole build as of **20 December 2026**: hardware, the control p
 | Hardware | 1 laptop, 2 mini PCs, all control planes | What I had and could afford second-hand |
 | OS and install | Ubuntu 26.04.1, kubeadm v1.38.0, Ansible | Learn how a control plane is put together ([ADR 0010](https://github.com/Nyaundi/kubeforge-ha-homelab/blob/main/docs/decisions/0010-kubeadm-over-k3s.md)) |
 | API HA | kube-vip VIP `192.168.1.10`, stacked etcd (3 members) | Any one node can die |
-| Networking | Flannel, MetalLB (L2), Traefik on `192.168.1.40` | Simple and well understood |
+| Networking | Flannel, kube-router (policy only), MetalLB (L2), Traefik on `192.168.1.40` | Simple, and NetworkPolicy is actually enforced |
 | Storage | Longhorn (2 replicas), CloudNativePG on a 1-replica class | Data survives a node loss |
 | Secrets | Sealed Secrets | Public repo, encrypted values only |
 | Delivery | Argo CD app of apps | Git is the source of truth; drift gets reverted |
 | Public edge | Cloudflare Tunnels, no open ports | Works behind the ISP router, with Cloudflare's WAF in front |
-| Private access | Tailscale subnet router, two /32 routes | Reach the apps and `kubectl` from anywhere, not the whole LAN |
-| Observability | Prometheus, Grafana, Loki, Alloy | Metrics and logs in one UI |
+| Private access | Tailscale subnet router, two /32 routes, least-privilege tailnet policy | Reach the apps and `kubectl` from anywhere, nothing else |
+| Observability | Prometheus and Grafana on Longhorn, Loki, Alloy | Metrics survive a pod move or a dead node |
 | Outside view | GitHub Actions uptime probe, `status.farecheck.co.ke` on a Cloudflare Worker | A dead cluster can't report itself dead |
 
 ## Why build this at all
@@ -101,13 +101,16 @@ That only worked because of a fix from the day before. On 17 December a reboot o
 
 ## Step 3: Networking: Flannel, MetalLB and Traefik
 
-- **Flannel** (v0.28.11) for pod networking on `10.244.0.0/16`. It's simple. It also doesn't enforce NetworkPolicy, which I come back to under the gaps.
+- **Flannel** (v0.28.11) for pod networking on `10.244.0.0/16`. It's simple, but it doesn't enforce NetworkPolicy.
+- **kube-router** in firewall-only mode, next to Flannel, enforces the policies. It programs iptables for each policy and leaves routing to Flannel.
 - **MetalLB** in L2 mode hands out LAN addresses `192.168.1.40–49` to `LoadBalancer` Services. kube-vip keeps `.10` for the API. MetalLB only does Services.
 - **Traefik** (2 replicas, spread across nodes, with a PodDisruptionBudget) is the ingress on `192.168.1.40`. Ingress-NGINX was retired this year, so it wasn't an option for a new build.
 
 The private apps live at `*.lab.njsafaris.com`. That's a DNS-only record pointing at `192.168.1.40`. It resolves anywhere but only routes on my LAN or over Tailscale.
 
 **Bug: MetalLB announced nothing.** The Mac couldn't reach `.40`, while the nodes could. kubeadm labels every control plane `node.kubernetes.io/exclude-from-external-load-balancers`, MetalLB respects that label, and all three of my nodes are control planes. So no node announced the address. The fix is `speaker.ignoreExcludeLB: true`. All-control-plane clusters trip assumptions made for clusters with dedicated workers.
+
+**Gap: the NetworkPolicies were decoration.** The blog, the landing page, FareCheck and Argo CD all shipped policies, and none of them did anything. Flannel doesn't implement NetworkPolicy, so a test pod in `default` got a 200 from `blog.blog.svc`. The policy only allows cloudflared. Adding kube-router fixed it without replacing the CNI. The same test now times out. One catch: Longhorn 1.13's own internal policies predate its `longhorn-global-manager` component and would cut its traffic, so they're turned off. Namespaces with no policy are still default-allow.
 
 ## Step 4: Storage: Longhorn and CloudNativePG
 
@@ -186,6 +189,7 @@ To reach them from outside the house, the cluster runs a **Tailscale subnet rout
 - userspace networking, so it needs no `NET_ADMIN` and runs under the **restricted** Pod Security profile
 - its state lives in a Kubernetes Secret, and the auth key is a SealedSecret
 - it advertises **two /32 routes only**: `192.168.1.40` (Traefik, every `*.lab` app) and `192.168.1.10` (the API VIP, for `kubectl`)
+- the tailnet policy replaces Tailscale's default allow-all. Members can reach `192.168.1.40` on ports 80 and 443 and `192.168.1.10` on port 6443, nothing else. The policy file has tests built in, so a save that would widen or break that is refused. It lives in the Tailscale admin console, and a copy is kept in the repo
 
 Advertising `192.168.1.0/24` would have been one line shorter. It would also have put the router admin page, the TV and every phone on the tailnet. Two addresses is the whole requirement.
 
@@ -195,8 +199,10 @@ Advertising `192.168.1.0/24` would have been one line shorter. It would also hav
 
 Inside the cluster:
 
-- **kube-prometheus-stack** (chart 96.6.0): Prometheus with 7 days and 4 GB of retention, node-exporter on all three nodes, ServiceMonitors from every namespace.
-- **Loki** (single binary, 7 days of retention) and **Grafana Alloy** collecting pod logs. Promtail is deprecated.
+- **kube-prometheus-stack** (chart 96.6.0): node-exporter on all three nodes, ServiceMonitors from every namespace. Prometheus keeps 30 days (capped at 16 GB) on a 20 GiB Longhorn volume, and Grafana has a 2 GiB one. Both have two replicas.
+
+Until today Prometheus ran on `emptyDir`, so every time its pod moved it lost all its metrics. That happened on 19 December and again during today's incident. Now its data follows it to another node. Grafana's deployment strategy is `Recreate` because its volume can only be mounted by one pod at a time.
+- **Loki** (single binary, 7 days of retention, still on `emptyDir`) and **Grafana Alloy** collecting pod logs. Promtail is deprecated.
 - **Grafana** as the one UI. There are dashboards for FareCheck and for blog visitors, built by parsing the nginx access log. The first read of that dashboard showed 111 page views, 76 of them from bots and scanners probing WordPress paths on a Hugo site. Real visitors and scanners arrive together. I call the numbers an estimate.
 
 ## Step 10: The outside view: uptime probe and status page
@@ -263,18 +269,19 @@ Lessons:
 
 - `01-os-prep.yml` isn't part of `site.yml`, so a full rebuild doesn't apply this fix on its own. It's on the gaps list.
 - I renamed the hosts with `hostnamectl` back on 17 December. That only holds until something on the machine thinks it knows better. **State that matters goes in config management, not in a command you once ran.**
-- HA for the control plane isn't HA for the workloads on it. A node that's `NotReady` but not gone leaves its pods in limbo until something evicts them.
+- HA for the control plane isn't HA for the workloads on it. A node that's `NotReady` but not gone leaves its pods in limbo until something evicts them. And because Prometheus was on `emptyDir`, its metrics were lost too. It now has a Longhorn volume (see Step 9).
 - The dead battery has now caused two unplanned reboots in three days. It's the cheapest fix on the list.
 
 ## The honest gaps
 
-Things this cluster doesn't do yet, written down so they aren't hidden:
+Closed today: NetworkPolicy is enforced (kube-router), the tailnet is least-privilege, and Prometheus and Grafana keep their data on Longhorn.
+
+Still open, written down so they aren't hidden:
 
 | Gap | Why it matters | Plan |
 |---|---|---|
-| **NetworkPolicies aren't enforced.** The blog, landing page and FareCheck all ship policies, but Flannel doesn't implement NetworkPolicy | A compromised pod can reach any other pod. The policies are documentation, not controls | Move to a CNI that enforces them |
 | **Alerting is off.** Alertmanager is disabled, with no receivers | Prometheus can see a problem and tell nobody. Today's incident was found by looking | Alertmanager with a real receiver |
-| **Prometheus has no PVC.** It runs on `emptyDir`, and so does Loki | A pod move or a node rename loses up to 7 days of metrics | Put Prometheus on Longhorn |
+| Loki has no PVC | A pod move loses up to 7 days of logs | Put Loki on Longhorn |
 | **Off-site backups are in progress** | Longhorn replicas aren't backups. The Sealed Secrets key isn't backed up off-node yet | Being built on its own branch; restore test before it counts |
 | Control-plane metrics are off | kubeadm binds etcd, scheduler and controller-manager metrics to `127.0.0.1` | Bind them to node IPs |
 | No UPS, dead laptop battery | Three nodes on one socket. One flicker reboots k3s-1 | UPS with clean shutdown, new battery |
@@ -295,8 +302,8 @@ Things this cluster doesn't do yet, written down so they aren't hidden:
 ## What's next
 
 - Off-site backups with a tested restore
-- Alertmanager with a receiver, and Prometheus on persistent storage
-- A CNI that enforces NetworkPolicy
+- Alertmanager with a receiver
+- TLS on `*.lab` with cert-manager
 - A UPS, then a deliberate pull-the-plug test on camera
 
 Everything is public: the playbooks, the GitOps tree, the build log, the decision records and the incident reports. [github.com/Nyaundi/kubeforge-ha-homelab](https://github.com/Nyaundi/kubeforge-ha-homelab)

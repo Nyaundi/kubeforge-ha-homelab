@@ -26,7 +26,7 @@
 <rect x="490" y="190" width="6" height="140" rx="3" fill="#2dd4bf"/>
 <text xml:space="preserve" x="512.0" y="224.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">Prometheus</text>
 <text xml:space="preserve" x="512.0" y="252.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">kube-prometheus-stack 96.6.0</text>
-<text xml:space="preserve" x="512.0" y="276.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">7 d / 4 GB, emptyDir</text>
+<text xml:space="preserve" x="512.0" y="276.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">30 d on Longhorn, 20 GiB</text>
 <text xml:space="preserve" x="512.0" y="300.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">Alertmanager: off</text>
 <rect x="490" y="380" width="360" height="140" rx="14" fill="#16213a" stroke="#2dd4bf" stroke-width="2"/>
 <rect x="490" y="380" width="6" height="140" rx="3" fill="#2dd4bf"/>
@@ -36,8 +36,8 @@
 <rect x="490" y="570" width="360" height="130" rx="14" fill="#16213a" stroke="#2dd4bf" stroke-width="2"/>
 <rect x="490" y="570" width="6" height="130" rx="3" fill="#2dd4bf"/>
 <text xml:space="preserve" x="512.0" y="604.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">Grafana</text>
-<text xml:space="preserve" x="512.0" y="632.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">fare-check dashboard</text>
-<text xml:space="preserve" x="512.0" y="656.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">blog visitors dashboard</text>
+<text xml:space="preserve" x="512.0" y="632.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">Longhorn 2 GiB volume</text>
+<text xml:space="preserve" x="512.0" y="656.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">fare-check, blog visitors</text>
 <rect x="70" y="570" width="360" height="130" rx="14" fill="#16213a" stroke="#a78bfa" stroke-width="2"/>
 <rect x="70" y="570" width="6" height="130" rx="3" fill="#a78bfa"/>
 <text xml:space="preserve" x="92.0" y="604.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">status-push CronJob</text>

@@ -1,0 +1,22 @@
+// kubeforge tailnet policy. Least privilege: members reach only the two /32s the cluster
+// advertises, on the ports they need. Live copy: Tailscale admin > Access controls > JSON editor.
+// Applied 2026-12-20. In `tests`, <tailnet-login> stands in for the owner's login.
+{
+	"grants": [
+		// Traefik: every *.lab.njsafaris.com app
+		{"src": ["autogroup:member"], "dst": ["192.168.1.40"], "ip": ["tcp:80", "tcp:443"]},
+		// kube-vip API endpoint: kubectl
+		{"src": ["autogroup:member"], "dst": ["192.168.1.10"], "ip": ["tcp:6443"]},
+		// A member's own devices can reach each other (Mac <-> iPhone)
+		{"src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"]},
+	],
+
+	"ssh": [
+		{"action": "check", "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["autogroup:nonroot", "root"]},
+	],
+
+	// Save is rejected if any of these fail.
+	"tests": [
+		{"src": "<tailnet-login>", "accept": ["192.168.1.40:80", "192.168.1.40:443", "192.168.1.10:6443"], "deny": ["192.168.1.40:22", "192.168.1.10:22", "192.168.1.1:80"]},
+	],
+}

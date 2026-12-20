@@ -2,8 +2,8 @@
 # Chart: prometheus-community/kube-prometheus-stack 96.6.0
 # Install: see docs/runbooks/monitoring.md
 #
-# Interim trade-offs (no StorageClass on the cluster yet):
-# - Prometheus and Grafana use emptyDir: data is lost when the pod moves.
+# Storage: Prometheus (20 GiB, 30 d) and Grafana (2 GiB) on Longhorn, two replicas, so
+# metrics survive pod moves and node loss (2026-12-20: a node outage wiped the emptyDir).
 # - Grafana is not exposed publicly; reach it with kubectl port-forward.
 # - Alertmanager off: no receivers configured yet.
 # - kubeadm binds controller-manager, scheduler, etcd metrics and kube-proxy
@@ -32,8 +32,14 @@ defaultRules:
 
 prometheus:
   prometheusSpec:
-    retention: 7d
-    retentionSize: 4GB
+    retention: 30d
+    retentionSize: 16GB          # under the 20 GiB volume, leaves WAL headroom
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: longhorn
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 20Gi } }
     # Scrape ServiceMonitors/PodMonitors from every namespace, not only this release.
     serviceMonitorSelectorNilUsesHelmValues: false
     podMonitorSelectorNilUsesHelmValues: false
@@ -56,7 +62,10 @@ grafana:
     dashboards:
       default_home_dashboard_path: /tmp/dashboards/blog-visitors.json
   persistence:
-    enabled: false
+    enabled: true
+    storageClassName: longhorn
+    size: 2Gi
+  deploymentStrategy: { type: Recreate, rollingUpdate: null }   # RWO volume: a rolling update would deadlock
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { memory: 512Mi }

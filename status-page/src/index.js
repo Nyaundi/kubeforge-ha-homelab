@@ -132,6 +132,92 @@ async function handleIncident(req, env) {
   return Response.json({ ok: true, id: r.meta.last_row_id });
 }
 
+
+// ---------- alerts ----------
+// Runs every minute after the probes. This Worker lives outside the house, so it is the one
+// monitor that can still speak when the homelab has no power or internet (PIR 2026-12-21).
+// A condition opens after ALERT_AFTER consecutive bad minutes, re-notifies every REMIND_S while
+// open, and sends a recovery message with the duration when it clears.
+const ALERT_AFTER = 3;
+const REMIND_S = 3600;
+const CONDITIONS = [
+  { key: "website", label: "farecheck.co.ke is down", ok: "farecheck.co.ke is back", component: "website" },
+  { key: "api", label: "Lookups & reports are down (/readyz failing)", ok: "Lookups & reports are back", component: "api" },
+  { key: "database", label: "Database is down (no ready Postgres replica)", ok: "Database is back", component: "database" },
+  { key: "hosting", label: "Cluster has lost half or more of its nodes", ok: "Cluster nodes are back", component: "hosting" },
+  { key: "errors", label: "Error rate is at or above 10%", ok: "Error rate is back to normal", component: "errors" },
+  { key: "telemetry", label: "No telemetry from the cluster (home power, internet or cluster down)", ok: "Cluster telemetry is back" },
+];
+
+async function lastStates(env, component, n) {
+  const r = await env.DB.prepare(
+    "SELECT state FROM checks WHERE component = ? ORDER BY ts DESC LIMIT ?"
+  ).bind(component, n).all();
+  return r.results.map((x) => x.state);
+}
+
+async function failing(env, c, now) {
+  if (c.key === "telemetry") {
+    const last = await env.DB.prepare("SELECT v FROM meta WHERE k='last_push'").first("v");
+    return !last || now - Number(last) > ALERT_AFTER * 60 + 60;
+  }
+  const s = await lastStates(env, c.component, ALERT_AFTER);
+  // Internal components only count while telemetry is fresh; stale data is the telemetry alert's job.
+  return s.length === ALERT_AFTER && s.every((x) => x === "down");
+}
+
+const fmtDur = (s) => {
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h ? `${h} h ${m} min` : `${m} min`;
+};
+const eat = (t) => new Date(t * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Nairobi" }) + " EAT";
+
+async function notify(env, text) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
+  const r = await fetch(`${env.TELEGRAM_API || "https://api.telegram.org"}/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text, disable_web_page_preview: true }),
+  });
+  return r.ok;
+}
+
+async function evaluateAlerts(env) {
+  const now = minute();
+  const raw = await env.DB.prepare("SELECT v FROM meta WHERE k='alerts'").first("v");
+  const open = raw ? JSON.parse(raw) : {}; // key -> { since, notified }
+  const msgs = [];
+  for (const c of CONDITIONS) {
+    const bad = await failing(env, c, now);
+    const o = open[c.key];
+    if (bad && !o) {
+      const since = now - (ALERT_AFTER - 1) * 60;
+      open[c.key] = { since, notified: now };
+      msgs.push(`🔴 ${c.label}, since ${eat(since)}`);
+    } else if (bad && o && now - o.notified >= REMIND_S) {
+      o.notified = now;
+      msgs.push(`🔴 Still: ${c.label}, for ${fmtDur(now - o.since)} (since ${eat(o.since)})`);
+    } else if (!bad && o) {
+      delete open[c.key];
+      msgs.push(`✅ ${c.ok}: down ${fmtDur(now - o.since)}, ${eat(o.since)} to ${eat(now)}`);
+    }
+  }
+  // Persist state before sending, so a send failure can't cause a duplicate storm next minute.
+  await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('alerts', ?)").bind(JSON.stringify(open)).run();
+  // One message per minute, however many conditions changed: a whole-house outage is one page.
+  if (msgs.length) {
+    const head = msgs.some((m) => m.startsWith("🔴")) ? "FareCheck outage" : "FareCheck recovered";
+    await notify(env, `${head}\n\n${msgs.join("\n")}\n\nhttps://status.farecheck.co.ke`);
+  }
+  return { open: Object.keys(open), sent: msgs.length };
+}
+
+async function handleAlertTest(req, env) {
+  if (!(await authed(req, env.ADMIN_TOKEN))) return new Response("unauthorized", { status: 401 });
+  const ok = await notify(env, "🧪 Test alert from status.farecheck.co.ke. Outage alerts reach this chat.");
+  return Response.json({ ok, configured: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) }, { status: ok ? 200 : 502 });
+}
+
 // ---------- read model ----------
 async function snapshot(env) {
   const now = minute();
@@ -249,6 +335,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === "POST" && url.pathname === "/api/push") return handlePush(req, env);
     if (req.method === "POST" && url.pathname === "/api/incidents") return handleIncident(req, env);
+    if (req.method === "POST" && url.pathname === "/api/alert-test") return handleAlertTest(req, env);
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("method not allowed", { status: 405 });
     const sec = {
       "x-content-type-options": "nosniff",
@@ -263,6 +350,6 @@ export default {
     return new Response("not found", { status: 404, headers: sec });
   },
   async scheduled(_ev, env, ctx) {
-    ctx.waitUntil(runProbes(env));
+    ctx.waitUntil(runProbes(env).then(() => evaluateAlerts(env)));
   },
 };

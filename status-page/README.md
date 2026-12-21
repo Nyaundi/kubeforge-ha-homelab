@@ -12,6 +12,20 @@ OpenAI-style status page for FareCheck, on a Cloudflare Worker + D1 so it stays 
 - Thresholds: errors at 2% or more is degraded, 10% or more is an outage. p95 latency at 1 s or more is degraded, 3 s or more is an outage. DB: fewer than all replicas ready is degraded, 0 is an outage. Nodes: one down is degraded, half or more is an outage.
 - Storage: about 10k D1 writes a day (free tier is 100k). Data is kept for 92 days.
 
+## Alerts (Telegram)
+The Worker runs outside the house, so it is the monitor that can still alert during a power or internet outage (see `docs/incidents/2026-12-21-power-outage.md`).
+- **When it fires:** each condition opens after 3 consecutive bad minutes, reminds every hour while open, and sends a recovery message with the duration.
+- **Batching:** all changes in the same minute go out as one message, so a whole-house outage is one alert.
+- **Conditions:**
+  - website down
+  - `/readyz` down
+  - no ready DB replica
+  - half or more of the nodes down
+  - error rate 10% or more
+  - no telemetry pushed for 4 min or more
+- **Setup:** `wrangler secret put TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
+- **Test:** `curl -X POST https://status.farecheck.co.ke/api/alert-test -H "authorization: Bearer $(cat ~/.config/kubeforge/status-admin-token)"`
+
 ## Deploy
 ```bash
 npx wrangler login     # once

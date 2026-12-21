@@ -433,7 +433,82 @@ def incident():
     s.save("incident-hostname")
 
 
+# ---------- 2026-12-21 power outage PIR ----------
+PIR_OUT = os.path.join(os.path.dirname(__file__), "..", "static", "images", "power-outage-pir")
+
+
+def outage_timeline():
+    s = Svg(1600, 760, "Timeline of the 2026-12-21 power outage, EAT")
+    s.text(60, 70, "Power outage · 21 December 2026", 40, INK, 800)
+    s.text(60, 106, "All times EAT (UTC+3). 2 h 13 min down; no alert fired.", 19, MUTED, 500)
+    x0, x1 = 120, 1480
+    t0, t1 = 5 * 60 + 30, 9 * 60          # 05:30 .. 09:00
+    def X(h, m):
+        return x0 + (h * 60 + m - t0) / (t1 - t0) * (x1 - x0)
+    y = 330
+    # outage band
+    s.add(f'<rect x="{X(5,47):.0f}" y="{y-70}" width="{X(8,0)-X(5,47):.0f}" height="140" rx="10" fill="{RED}" opacity="0.16"/>')
+    s.text((X(5,47)+X(8,0))/2, y-82, "user-facing outage 05:47 → 08:00 (2 h 13 min)", 18, RED, 700, "middle")
+    s.add(f'<rect x="{X(8,31):.0f}" y="{y-40}" width="{X(8,41)-X(8,31):.0f}" height="80" fill="{AMBER}" opacity="0.25"/>')
+    s.add(f'<line x1="{x0}" y1="{y}" x2="{x1}" y2="{y}" stroke="{LINE}" stroke-width="3"/>')
+    for h in range(6, 10):
+        if h * 60 <= t1:
+            xx = X(h, 0)
+            s.add(f'<line x1="{xx:.0f}" y1="{y-8}" x2="{xx:.0f}" y2="{y+8}" stroke="{MUTED}" stroke-width="2"/>')
+            s.text(xx, y + 92, f"{h:02d}:00", 15, MUTED, 500, "middle", True)
+    events = [((5,47), "Tokens run out", ["3 nodes stop logging", "within 10 s"], RED, -1),
+              ((5,47), "Probes fail", ["status page records", "every minute"], AMBER, 1),
+              ((7,55), "Power back", ["nodes boot", "07:55–07:58"], GREEN, -1),
+              ((8,0), "Site back", ["first good probe"], GREEN, 1),
+              ((8,2), "Telemetry back", ["pushes resume"], TEAL, 1.9),
+              ((8,31), "k3s-1 reboots", ["08:31–08:41, cause", "unknown, no impact"], AMBER, -1.9)]
+    for (h, m), t, ls, col, side in events:
+        xx = X(h, m)
+        yy = y + side * 120
+        s.add(f'<circle cx="{xx:.0f}" cy="{y}" r="8" fill="{col}"/>')
+        s.add(f'<line x1="{xx:.0f}" y1="{y}" x2="{xx:.0f}" y2="{yy:.0f}" stroke="{col}" stroke-width="1.5" stroke-dasharray="3 4"/>')
+        anchor = "end" if xx > 1300 else "start"
+        tx = xx - 10 if anchor == "end" else xx + 10
+        s.text(tx, yy + 6, f"{h:02d}:{m:02d}  {t}", 17, col, 700, anchor)
+        for i, l in enumerate(ls):
+            s.text(tx, yy + 30 + i * 22, l, 15, MUTED, 400, anchor)
+    card(s, 60, 600, 470, 120, "No alert fired", ["Alertmanager off, and in the house", "status page displayed, didn't notify"], RED)
+    card(s, 565, 600, 470, 120, "GitHub check missed it", ["*/5 cron ran every 3–5 h in practice", "last run 04:07, before the cut"], AMBER)
+    card(s, 1070, 600, 470, 120, "No data loss", ["3/3 CNPG clusters 2/2 instances", "10/10 Longhorn volumes healthy"], GREEN)
+    s.save("outage-timeline")
+
+
+def alert_path():
+    s = Svg(1600, 900, "Alert path before and after: in-house monitoring versus the outside-house Worker sending Telegram alerts")
+    s.text(60, 70, "Where the alarm lives", 40, INK, 800)
+    s.text(60, 106, "Before: every alarm was inside the house. After: the Worker outside the house sends to Telegram.", 19, MUTED, 500)
+    zone(s, 40, 140, 1520, 300, "BEFORE · 2026-12-21 05:47 EAT", RED)
+    zone(s, 70, 190, 700, 220, "HOUSE (power out)", RED)
+    card(s, 100, 240, 300, 140, "Cluster", ["3 nodes, router, Wi-Fi", "all dark"], RED)
+    card(s, 440, 240, 300, 140, "Alertmanager", ["disabled, no receivers", "would be dark anyway"], RED)
+    card(s, 830, 200, 320, 200, "Status page Worker", ["Cloudflare, outside", "saw every failed minute", "…and told nobody"], AMBER)
+    card(s, 1200, 200, 330, 200, "You", ["asleep", "found out at 08:00", "with no power, no Wi-Fi"], MUTED)
+    arrow(s, [(1150, 300), (1195, 300)], MUTED, 2, "6 6")
+    s.text(1172, 288, "✕", 18, RED, 800, "middle")
+    zone(s, 40, 480, 1520, 380, "AFTER · PR #64, live", GREEN)
+    zone(s, 70, 530, 420, 300, "HOUSE", TEAL)
+    card(s, 100, 580, 360, 130, "Cluster", ["serves farecheck.co.ke", "status-push every minute"], TEAL)
+    card(s, 580, 530, 460, 300, "Status page Worker (Cloudflare)", ["probe / and /readyz every minute", "alert after 3 bad minutes on:", "  site down · /readyz down", "  no ready DB replica · ≥ half nodes down", "  error rate ≥ 10% · no telemetry ≥ 4 min", "one batched message per minute", "hourly reminder · recovery + duration"], GREEN)
+    card(s, 1120, 560, 410, 120, "Telegram bot", ["message to your phone"], GREEN)
+    card(s, 1120, 710, 410, 120, "Test endpoint", ["POST /api/alert-test (admin token)", "test alert confirmed on the phone"], BLUE)
+    arrow(s, [(460, 645), (575, 645)], TEAL, label="push", lx=518, ly=633)
+    arrow(s, [(575, 760), (470, 760)], GREEN, 2, "5 6")
+    s.text(522, 750, "probe", 14, GREEN, 600, "middle")
+    arrow(s, [(1040, 620), (1115, 620)], GREEN, 3)
+    s.text(1078, 600, "alert", 14, GREEN, 700, "middle")
+    s.text(100, 800, "House dark → no pushes → that silence alerts.", 15, TEAL, 600)
+    s.save("alert-path")
+
+
 if __name__ == "__main__":
     for f in (hero, physical, control_plane, network, gitops, storage, observability, incident):
+        f()
+    OUT = PIR_OUT
+    for f in (outage_timeline, alert_path):
         f()
     print("wrote", sorted(os.listdir(OUT)))

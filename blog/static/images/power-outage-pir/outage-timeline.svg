@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" width="1600" height="760" role="img">
+<title>Timeline of the 2026-12-21 power outage, EAT</title>
+<defs>
+  <radialGradient id="glow" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#1b2a4a"/><stop offset="1" stop-color="#0b1220"/></radialGradient>
+  <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="url(#glow)"/>
+<text xml:space="preserve" x="60.0" y="70.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="40" font-weight="800" fill="#e2e8f0" text-anchor="start" opacity="1">Power outage · 21 December 2026</text>
+<text xml:space="preserve" x="60.0" y="106.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="500" fill="#94a3b8" text-anchor="start" opacity="1">All times EAT (UTC+3). 2 h 13 min down; no alert fired.</text>
+<rect x="230" y="260" width="861" height="140" rx="10" fill="#f87171" opacity="0.16"/>
+<text xml:space="preserve" x="660.8" y="248.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#f87171" text-anchor="middle" opacity="1">user-facing outage 05:47 → 08:00 (2 h 13 min)</text>
+<rect x="1292" y="290" width="65" height="80" fill="#fbbf24" opacity="0.25"/>
+<line x1="120" y1="330" x2="1480" y2="330" stroke="#334155" stroke-width="3"/>
+<line x1="314" y1="322" x2="314" y2="338" stroke="#94a3b8" stroke-width="2"/>
+<text xml:space="preserve" x="314.3" y="422.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#94a3b8" text-anchor="middle" opacity="1">06:00</text>
+<line x1="703" y1="322" x2="703" y2="338" stroke="#94a3b8" stroke-width="2"/>
+<text xml:space="preserve" x="702.9" y="422.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#94a3b8" text-anchor="middle" opacity="1">07:00</text>
+<line x1="1091" y1="322" x2="1091" y2="338" stroke="#94a3b8" stroke-width="2"/>
+<text xml:space="preserve" x="1091.4" y="422.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#94a3b8" text-anchor="middle" opacity="1">08:00</text>
+<line x1="1480" y1="322" x2="1480" y2="338" stroke="#94a3b8" stroke-width="2"/>
+<text xml:space="preserve" x="1480.0" y="422.0" font-family="'JetBrains Mono', Menlo, Consolas, monospace" font-size="15" font-weight="500" fill="#94a3b8" text-anchor="middle" opacity="1">09:00</text>
+<circle cx="230" cy="330" r="8" fill="#f87171"/>
+<line x1="230" y1="330" x2="230" y2="210" stroke="#f87171" stroke-width="1.5" stroke-dasharray="3 4"/>
+<text xml:space="preserve" x="240.1" y="216.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#f87171" text-anchor="start" opacity="1">05:47  Tokens run out</text>
+<text xml:space="preserve" x="240.1" y="240.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">3 nodes stop logging</text>
+<text xml:space="preserve" x="240.1" y="262.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">within 10 s</text>
+<circle cx="230" cy="330" r="8" fill="#fbbf24"/>
+<line x1="230" y1="330" x2="230" y2="450" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3 4"/>
+<text xml:space="preserve" x="240.1" y="456.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#fbbf24" text-anchor="start" opacity="1">05:47  Probes fail</text>
+<text xml:space="preserve" x="240.1" y="480.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">status page records</text>
+<text xml:space="preserve" x="240.1" y="502.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">every minute</text>
+<circle cx="1059" cy="330" r="8" fill="#4ade80"/>
+<line x1="1059" y1="330" x2="1059" y2="210" stroke="#4ade80" stroke-width="1.5" stroke-dasharray="3 4"/>
+<text xml:space="preserve" x="1069.0" y="216.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#4ade80" text-anchor="start" opacity="1">07:55  Power back</text>
+<text xml:space="preserve" x="1069.0" y="240.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">nodes boot</text>
+<text xml:space="preserve" x="1069.0" y="262.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">07:55–07:58</text>
+<circle cx="1091" cy="330" r="8" fill="#4ade80"/>
+<line x1="1091" y1="330" x2="1091" y2="450" stroke="#4ade80" stroke-width="1.5" stroke-dasharray="3 4"/>
+<text xml:space="preserve" x="1101.4" y="456.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#4ade80" text-anchor="start" opacity="1">08:00  Site back</text>
+<text xml:space="preserve" x="1101.4" y="480.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">first good probe</text>
+<circle cx="1104" cy="330" r="8" fill="#2dd4bf"/>
+<line x1="1104" y1="330" x2="1104" y2="558" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="3 4"/>
+<text xml:space="preserve" x="1114.4" y="564.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#2dd4bf" text-anchor="start" opacity="1">08:02  Telemetry back</text>
+<text xml:space="preserve" x="1114.4" y="588.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">pushes resume</text>
+<circle cx="1292" cy="330" r="8" fill="#fbbf24"/>
+<line x1="1292" y1="330" x2="1292" y2="102" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3 4"/>
+<text xml:space="preserve" x="1302.2" y="108.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#fbbf24" text-anchor="start" opacity="1">08:31  k3s-1 reboots</text>
+<text xml:space="preserve" x="1302.2" y="132.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">08:31–08:41, cause</text>
+<text xml:space="preserve" x="1302.2" y="154.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">unknown, no impact</text>
+<rect x="60" y="600" width="470" height="120" rx="14" fill="#16213a" stroke="#f87171" stroke-width="2"/>
+<rect x="60" y="600" width="6" height="120" rx="3" fill="#f87171"/>
+<text xml:space="preserve" x="82.0" y="634.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">No alert fired</text>
+<text xml:space="preserve" x="82.0" y="662.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">Alertmanager off, and in the house</text>
+<text xml:space="preserve" x="82.0" y="686.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">status page displayed, didn't notify</text>
+<rect x="565" y="600" width="470" height="120" rx="14" fill="#16213a" stroke="#fbbf24" stroke-width="2"/>
+<rect x="565" y="600" width="6" height="120" rx="3" fill="#fbbf24"/>
+<text xml:space="preserve" x="587.0" y="634.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">GitHub check missed it</text>
+<text xml:space="preserve" x="587.0" y="662.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">*/5 cron ran every 3–5 h in practice</text>
+<text xml:space="preserve" x="587.0" y="686.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">last run 04:07, before the cut</text>
+<rect x="1070" y="600" width="470" height="120" rx="14" fill="#16213a" stroke="#4ade80" stroke-width="2"/>
+<rect x="1070" y="600" width="6" height="120" rx="3" fill="#4ade80"/>
+<text xml:space="preserve" x="1092.0" y="634.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#e2e8f0" text-anchor="start" opacity="1">No data loss</text>
+<text xml:space="preserve" x="1092.0" y="662.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">3/3 CNPG clusters 2/2 instances</text>
+<text xml:space="preserve" x="1092.0" y="686.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">10/10 Longhorn volumes healthy</text>
+</svg>

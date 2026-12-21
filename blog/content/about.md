@@ -1,13 +1,20 @@
 ---
 title: "About"
-description: "Who runs this homelab and why."
+description: "James Rayan: platform, DevOps and security engineer in Nairobi. I run production on a self-built HA Kubernetes cluster and write up every decision and incident."
 ---
 
-I'm James Rayan, a platform, DevOps and security engineer in Nairobi. Day to day I work on AWS infrastructure with Terraform, CI/CD and supply-chain security (SAST, secret scanning, pinned actions) and container hardening (Trivy, CVE triage). KubeForge is my homelab: three second-hand machines running highly available Kubernetes, built to keep working through the power cuts that are a normal part of life here.
+I'm James Rayan, a platform, DevOps and security engineer in Nairobi, Kenya. My day-to-day work is AWS infrastructure with Terraform, CI/CD, supply-chain security (SAST, secret scanning, pinned actions) and container hardening (Trivy, CVE triage).
 
-The rule for this project is that I make every decision myself and write it down: an [architecture decision record](https://github.com/Nyaundi/kubeforge-ha-homelab/tree/main/docs/decisions) for each choice, and a [build log](https://github.com/Nyaundi/kubeforge-ha-homelab/blob/main/docs/build-log.md) for every problem. This blog is the readable version of both.
+## What I run
 
-This site is itself running on the cluster: an nginx pod, reached through a Cloudflare Tunnel, with no ports open on my home router.
+- **[KubeForge](/posts/kubeforge-ha-kubernetes-homelab/):** a 3-node highly available Kubernetes cluster on second-hand machines: kubeadm, stacked etcd, kube-vip, Argo CD, Longhorn and CloudNativePG, built with Ansible. Everything is in [one public repo](https://github.com/Nyaundi/kubeforge-ha-homelab).
+- **[FareCheck](https://farecheck.co.ke):** a production app with real users, served from that cluster through its own Cloudflare Tunnel and WAF.
+- **[status.farecheck.co.ke](https://status.farecheck.co.ke):** a status page on a Cloudflare Worker, outside the house, so it stays up when the cluster doesn't. It probes every minute and sends **Telegram alerts** when production or the cluster goes quiet.
+- **This blog:** an nginx pod on the same cluster, with no ports open on my home router.
+
+## How I work
+
+Every choice gets an [architecture decision record](https://github.com/Nyaundi/kubeforge-ha-homelab/tree/main/docs/decisions). Every problem goes in the [build log](https://github.com/Nyaundi/kubeforge-ha-homelab/blob/main/docs/build-log.md). Every outage gets a written [post-incident review](https://github.com/Nyaundi/kubeforge-ha-homelab/tree/main/docs/incidents) with a timeline, evidence and action items, including the ones that make me look bad. Changes ship through pull requests and CI security gates.
 
 ## Contact
 

@@ -12,7 +12,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: pairdrop
-          image: ghcr.io/schlagmichdoch/pairdrop:v1.11.5
+          image: ghcr.io/schlagmichdoch/pairdrop:v1.11.3   # 1.11.5 crashes at startup (upstream ua-parser-js bug)
           command: [node, server/index.js]
           ports: [{ name: http, containerPort: 3000 }]
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }

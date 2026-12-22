@@ -1,4 +1,4 @@
-# Advertises the Intel iGPU on k3s-2 as squat.ai/dri, so Jellyfin gets hardware transcoding
+# Advertises the Intel iGPU on k3s-2 as devic.es/dri, so Jellyfin gets hardware transcoding
 # without a privileged container or a hostPath to /dev.
 apiVersion: apps/v1
 kind: DaemonSet

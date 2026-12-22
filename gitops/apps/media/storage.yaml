@@ -1,0 +1,24 @@
+# Interim sizes on the nodes' own disks until a dedicated media drive is fitted.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: movies }
+spec:
+  accessModes: [ReadWriteOnce]          # Jellyfin and Samba share it by running on the same node
+  storageClassName: longhorn-single     # replaceable files: one copy is enough
+  resources: { requests: { storage: 60Gi } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: shared }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn            # personal files: two copies
+  resources: { requests: { storage: 20Gi } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: jellyfin-config }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: { requests: { storage: 5Gi } }

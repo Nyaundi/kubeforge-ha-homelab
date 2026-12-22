@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: photos }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn      # two copies, on two nodes. Not a backup: see docs/runbooks/home-apps.md
+  resources: { requests: { storage: 60Gi } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: ml-models }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-single   # re-downloadable
+  resources: { requests: { storage: 5Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: immich-server, labels: { app: immich-server } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: immich-server } }
+  template:
+    metadata: { labels: { app: immich-server } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false       # a Service env var would override IMMICH_* settings
+      affinity:                       # k3s-3 has 8 GB of RAM
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms: [{ matchExpressions: [{ key: kubernetes.io/hostname, operator: NotIn, values: [k3s-3] }] }]
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: server
+          image: ghcr.io/immich-app/immich-server:v4.0.1
+          ports: [{ name: http, containerPort: 2283 }]
+          env:
+            - { name: DB_HOSTNAME, value: immich-db }
+            - { name: DB_USERNAME, value: immich }
+            - { name: DB_DATABASE_NAME, value: immich }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: immich-db, key: password } } }
+            - { name: REDIS_HOSTNAME, value: immich-redis }
+            - { name: IMMICH_MACHINE_LEARNING_URL, value: "http://immich-machine-learning:3003" }
+            - { name: TZ, value: Africa/Nairobi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 200m, memory: 768Mi }
+            limits: { memory: 4Gi }
+          startupProbe: { httpGet: { path: /api/server/ping, port: http }, periodSeconds: 10, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /api/server/ping, port: http }, periodSeconds: 10 }
+          volumeMounts: [{ name: photos, mountPath: /data }, { name: cache, mountPath: /cache }]
+      volumes:
+        - { name: photos, persistentVolumeClaim: { claimName: photos } }
+        - { name: cache, emptyDir: { sizeLimit: 5Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: immich-machine-learning, labels: { app: immich-machine-learning } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: immich-machine-learning } }
+  template:
+    metadata: { labels: { app: immich-machine-learning } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms: [{ matchExpressions: [{ key: kubernetes.io/hostname, operator: NotIn, values: [k3s-3] }] }]
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: ml
+          image: ghcr.io/immich-app/immich-machine-learning:v4.0.1
+          ports: [{ name: http, containerPort: 3003 }]
+          env: [{ name: HOME, value: /cache }, { name: MPLCONFIGDIR, value: /cache/matplotlib }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { cpu: "3", memory: 3Gi }   # face and object scans must not starve production
+          startupProbe: { httpGet: { path: /ping, port: http }, periodSeconds: 10, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /ping, port: http }, periodSeconds: 10 }
+          volumeMounts: [{ name: models, mountPath: /cache }]
+      volumes: [{ name: models, persistentVolumeClaim: { claimName: ml-models } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: immich-machine-learning }
+spec:
+  selector: { app: immich-machine-learning }
+  ports: [{ name: http, port: 3003, targetPort: http }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: immich-server }
+spec:
+  selector: { app: immich-server }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: immich-server }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: photos.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: immich-server, port: { name: http } } } }]

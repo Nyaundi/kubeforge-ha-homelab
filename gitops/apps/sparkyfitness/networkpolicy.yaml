@@ -1,0 +1,22 @@
+# Databases and caches are reachable only from inside this namespace; the web UI only through Traefik
+# (and Homepage's status check).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: same-namespace-only }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: {} }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: web-from-traefik }
+spec:
+  podSelector: { matchLabels: { app: sparkyfitness-web } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: traefik } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: homepage } }
+      ports: [{ port: http }]

@@ -1,0 +1,82 @@
+# Immich needs its own Postgres build (VectorChord), so this is not a CNPG cluster.
+# Immich writes a nightly SQL dump into the photos volume (/data/backups).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: immich-db, labels: { app: immich-db } }
+spec:
+  serviceName: immich-db
+  replicas: 1
+  selector: { matchLabels: { app: immich-db } }
+  template:
+    metadata: { labels: { app: immich-db } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms: [{ matchExpressions: [{ key: kubernetes.io/hostname, operator: NotIn, values: [k3s-3] }] }]
+      securityContext: { seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: postgres
+          image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
+          ports: [{ name: postgres, containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: immich }
+            - { name: POSTGRES_DB, value: immich }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: immich-db, key: password } } }
+            - { name: POSTGRES_INITDB_ARGS, value: "--data-checksums" }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL], add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID] }
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          readinessProbe: { exec: { command: [pg_isready, -U, immich, -d, immich] }, periodSeconds: 10 }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }, { name: shm, mountPath: /dev/shm }]
+      volumes: [{ name: shm, emptyDir: { medium: Memory, sizeLimit: 256Mi } }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources: { requests: { storage: 10Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: immich-db }
+spec:
+  selector: { app: immich-db }
+  ports: [{ name: postgres, port: 5432, targetPort: postgres }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: immich-redis, labels: { app: immich-redis } }
+spec:
+  replicas: 1                     # job queue only; safe to lose
+  selector: { matchLabels: { app: immich-redis } }
+  template:
+    metadata: { labels: { app: immich-redis } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+          args: [valkey-server, --save, "", --appendonly, "no"]
+          ports: [{ name: redis, containerPort: 6379 }]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 256Mi }
+          readinessProbe: { tcpSocket: { port: redis }, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: immich-redis }
+spec:
+  selector: { app: immich-redis }
+  ports: [{ name: redis, port: 6379, targetPort: redis }]

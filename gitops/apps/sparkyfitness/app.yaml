@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: sparkyfitness-files }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: { requests: { storage: 5Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: sparkyfitness-server, labels: { app: sparkyfitness-server } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: sparkyfitness-server } }
+  template:
+    metadata: { labels: { app: sparkyfitness-server } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: server
+          image: codewithcj/sparkyfitness_server:v1.13.2
+          ports: [{ name: http, containerPort: 3010 }]
+          env:
+            - { name: SPARKY_FITNESS_DB_HOST, value: sparkyfitness-db }
+            - { name: SPARKY_FITNESS_DB_PORT, value: "5432" }
+            - { name: SPARKY_FITNESS_DB_NAME, value: sparkyfitness }
+            - { name: SPARKY_FITNESS_DB_USER, value: sparky }
+            - { name: SPARKY_FITNESS_APP_DB_USER, value: sparky_app }
+            - { name: SPARKY_FITNESS_FRONTEND_URL, value: "http://health.lab.njsafaris.com" }
+            - { name: SPARKY_FITNESS_SERVER_PORT, value: "3010" }
+            - { name: NODE_ENV, value: production }
+            - { name: TZ, value: Africa/Nairobi }
+          envFrom: [{ secretRef: { name: sparkyfitness } }]   # DB passwords, encryption key, auth secret
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          startupProbe: { httpGet: { path: /api/health/ready, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /api/health/ready, port: http }, periodSeconds: 10 }
+          volumeMounts:
+            - { name: files, mountPath: /app/SparkyFitnessServer/uploads, subPath: uploads }
+            - { name: files, mountPath: /app/SparkyFitnessServer/backup, subPath: backup }
+      volumes: [{ name: files, persistentVolumeClaim: { claimName: sparkyfitness-files } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: sparkyfitness-server }
+spec:
+  selector: { app: sparkyfitness-server }
+  ports: [{ name: http, port: 3010, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: sparkyfitness-web, labels: { app: sparkyfitness-web } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: sparkyfitness-web } }
+  template:
+    metadata: { labels: { app: sparkyfitness-web } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 101, runAsGroup: 0, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: web
+          image: codewithcj/sparkyfitness:v1.13.2
+          ports: [{ name: http, containerPort: 8080 }]
+          env:
+            - { name: NGINX_LISTEN_PORT, value: "8080" }
+            - { name: SPARKY_FITNESS_SERVER_HOST, value: sparkyfitness-server }
+            - { name: SPARKY_FITNESS_SERVER_PORT, value: "3010" }
+            - { name: SPARKY_FITNESS_FRONTEND_URL, value: "http://health.lab.njsafaris.com" }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 256Mi }
+          readinessProbe: { httpGet: { path: /, port: http }, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: sparkyfitness-web }
+spec:
+  selector: { app: sparkyfitness-web }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: sparkyfitness-web }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: health.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: sparkyfitness-web, port: { name: http } } } }]

@@ -1,0 +1,39 @@
+# Advertises the Intel iGPU on k3s-2 as squat.ai/dri, so Jellyfin gets hardware transcoding
+# without a privileged container or a hostPath to /dev.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: { name: generic-device-plugin, namespace: kube-system, labels: { app: generic-device-plugin } }
+spec:
+  selector: { matchLabels: { app: generic-device-plugin } }
+  template:
+    metadata: { labels: { app: generic-device-plugin } }
+    spec:
+      automountServiceAccountToken: false
+      priorityClassName: system-node-critical
+      nodeSelector: { kubernetes.io/hostname: k3s-2 }
+      tolerations: [{ operator: Exists }]
+      containers:
+        - name: generic-device-plugin
+          image: ghcr.io/squat/generic-device-plugin@sha256:80bb979734d44e73c1a1905c93c9d84a41dcfd1713b71de16650c66188ae6d55
+          args:
+            - --device
+            - |
+              name: dri
+              groups:
+                - count: 4
+                  paths:
+                    - path: /dev/dri/renderD128
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          volumeMounts:
+            - { name: device-plugin, mountPath: /var/lib/kubelet/device-plugins }
+            - { name: dev, mountPath: /dev }
+      volumes:
+        - { name: device-plugin, hostPath: { path: /var/lib/kubelet/device-plugins } }
+        - { name: dev, hostPath: { path: /dev } }

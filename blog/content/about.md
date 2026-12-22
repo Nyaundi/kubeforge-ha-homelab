@@ -8,7 +8,7 @@ I'm James Rayan, a platform, DevOps and security engineer in Nairobi, Kenya. My 
 ## What I run
 
 - **[KubeForge](/posts/kubeforge-ha-kubernetes-homelab/):** a 3-node highly available Kubernetes cluster on second-hand machines: kubeadm, stacked etcd, kube-vip, Argo CD, Longhorn and CloudNativePG, built with Ansible. Everything is in [one public repo](https://github.com/Nyaundi/kubeforge-ha-homelab).
-- **[FareCheck](https://farecheck.co.ke):** a production app with real users, served from that cluster through its own Cloudflare Tunnel and WAF.
+- **[FareCheck](https://farecheck.co.ke):** a check-before-you-send-fare tool for Kenya. It's a public test version, not yet open for real reports, served from that cluster through its own Cloudflare Tunnel and WAF.
 - **[status.farecheck.co.ke](https://status.farecheck.co.ke):** a status page on a Cloudflare Worker, outside the house, so it stays up when the cluster doesn't. It probes every minute and sends **Telegram alerts** when production or the cluster goes quiet.
 - **This blog:** an nginx pod on the same cluster, with no ports open on my home router.
 

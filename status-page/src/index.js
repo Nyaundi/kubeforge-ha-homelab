@@ -182,28 +182,53 @@ async function notify(env, text) {
   return r.ok;
 }
 
+// incident.io HTTP alert source: one alert per condition-open, resolved with the same
+// deduplication_key. incident.io's on-call then pages by push, call or SMS per escalation path.
+async function incidentio(env, c, status, since, now) {
+  if (!env.INCIDENTIO_URL || !env.INCIDENTIO_TOKEN) return false;
+  const r = await fetch(env.INCIDENTIO_URL, {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.INCIDENTIO_TOKEN}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      title: `FareCheck: ${c.label}`,
+      status,
+      deduplication_key: `farecheck-${c.key}-${since}`,
+      description: status === "firing"
+        ? `Failing since ${eat(since)} (${ALERT_AFTER} consecutive minutes). Checked from Cloudflare, outside the homelab.`
+        : `Recovered at ${eat(now)} after ${fmtDur(now - since)}.`,
+      source_url: "https://status.farecheck.co.ke",
+      metadata: { service: "farecheck", condition: c.key, source: "status.farecheck.co.ke" },
+    }),
+  });
+  return r.status === 202 || r.ok;
+}
+
 async function evaluateAlerts(env) {
   const now = minute();
   const raw = await env.DB.prepare("SELECT v FROM meta WHERE k='alerts'").first("v");
   const open = raw ? JSON.parse(raw) : {}; // key -> { since, notified }
   const msgs = [];
+  const pages = []; // [condition, status, since]
   for (const c of CONDITIONS) {
     const bad = await failing(env, c, now);
     const o = open[c.key];
     if (bad && !o) {
       const since = now - (ALERT_AFTER - 1) * 60;
       open[c.key] = { since, notified: now };
+      pages.push([c, "firing", since]);
       msgs.push(`🔴 ${c.label}, since ${eat(since)}`);
     } else if (bad && o && now - o.notified >= REMIND_S) {
       o.notified = now;
       msgs.push(`🔴 Still: ${c.label}, for ${fmtDur(now - o.since)} (since ${eat(o.since)})`);
     } else if (!bad && o) {
       delete open[c.key];
+      pages.push([c, "resolved", o.since]);
       msgs.push(`✅ ${c.ok}: down ${fmtDur(now - o.since)}, ${eat(o.since)} to ${eat(now)}`);
     }
   }
   // Persist state before sending, so a send failure can't cause a duplicate storm next minute.
   await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('alerts', ?)").bind(JSON.stringify(open)).run();
+  await Promise.all(pages.map(([c, st, since]) => incidentio(env, c, st, since, now).catch(() => false)));
   // One message per minute, however many conditions changed: a whole-house outage is one page.
   if (msgs.length) {
     const head = msgs.some((m) => m.startsWith("🔴")) ? "FareCheck outage" : "FareCheck recovered";
@@ -214,6 +239,16 @@ async function evaluateAlerts(env) {
 
 async function handleAlertTest(req, env) {
   if (!(await authed(req, env.ADMIN_TOKEN))) return new Response("unauthorized", { status: 401 });
+  const target = new URL(req.url).searchParams.get("target") || "telegram";
+  if (target === "incidentio") {
+    // Fires and immediately resolves a test alert, so incident.io pages once and closes it.
+    const c = { key: "test", label: "Test page from status.farecheck.co.ke" };
+    const now = minute();
+    const fired = await incidentio(env, c, "firing", now, now);
+    const resolve = new URL(req.url).searchParams.get("resolve") === "1";
+    const resolved = resolve ? await incidentio(env, c, "resolved", now, now) : null;
+    return Response.json({ ok: fired, resolved, configured: !!(env.INCIDENTIO_URL && env.INCIDENTIO_TOKEN) }, { status: fired ? 200 : 502 });
+  }
   const ok = await notify(env, "🧪 Test alert from status.farecheck.co.ke. Outage alerts reach this chat.");
   return Response.json({ ok, configured: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) }, { status: ok ? 200 : 502 });
 }

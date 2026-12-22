@@ -26,6 +26,12 @@ The Worker runs outside the house, so it is the monitor that can still alert dur
 - **Setup:** `wrangler secret put TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
 - **Test:** `curl -X POST https://status.farecheck.co.ke/api/alert-test -H "authorization: Bearer $(cat ~/.config/kubeforge/status-admin-token)"`
 
+## On-call paging (incident.io)
+The same conditions also go to an incident.io **HTTP alert source**. An opened condition sends `status: firing`, and recovery sends `resolved` with the same `deduplication_key`. incident.io's on-call then pages the escalation path: app push, phone call or SMS.
+- Secrets: `INCIDENTIO_URL` (the alert source URL) and `INCIDENTIO_TOKEN` (the source's secret token, not an API key).
+- In incident.io, group alerts on the `service` attribute (`farecheck`), so a whole-house outage is one incident.
+- Test (fires then resolves): `curl -X POST "https://status.farecheck.co.ke/api/alert-test?target=incidentio&resolve=1" -H "authorization: Bearer $(cat ~/.config/kubeforge/status-admin-token)"`
+
 ## Deploy
 ```bash
 npx wrangler login     # once

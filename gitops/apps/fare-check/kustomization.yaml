@@ -5,4 +5,4 @@ namespace: fare-check
 resources: [namespace.yaml, sealed-secrets.yaml, tunnel-token.sealed.yaml, tunnel.yaml, database.yaml, app.yaml, status-push.token.sealed.yaml, status-push.yaml]
 images:
   - name: ghcr.io/nyaundi/fare-check
-    newTag: sha-a76b087c20b89978441b996ef0152864b93c03ba
+    newTag: sha-6c38e39632690b3bd33e76500c83d3da46d29637

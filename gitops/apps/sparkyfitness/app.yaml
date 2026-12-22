@@ -43,7 +43,10 @@ spec:
           volumeMounts:
             - { name: files, mountPath: /app/SparkyFitnessServer/uploads, subPath: uploads }
             - { name: files, mountPath: /app/SparkyFitnessServer/backup, subPath: backup }
-      volumes: [{ name: files, persistentVolumeClaim: { claimName: sparkyfitness-files } }]
+            - { name: temp, mountPath: /app/SparkyFitnessServer/temp_uploads }   # not writable as uid 1000 in the image
+      volumes:
+        - { name: files, persistentVolumeClaim: { claimName: sparkyfitness-files } }
+        - { name: temp, emptyDir: { sizeLimit: 2Gi } }
 ---
 apiVersion: v1
 kind: Service

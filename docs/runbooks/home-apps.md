@@ -14,7 +14,7 @@ LAN-only (`*.lab.njsafaris.com` resolves to the private address 192.168.1.40).
 Connect to `smb://192.168.1.41`, open **Movies**, and use one folder per film: `Charade (1963)/Charade (1963).mp4`. Jellyfin sees the folder as `/media`, read-only.
 
 ## Hardware transcoding
-Jellyfin runs on k3s-2 and uses its Intel iGPU through `gitops/platform/device-plugin` (`squat.ai/dri`), so the container needs no privileges.
+Jellyfin runs on k3s-2 and uses its Intel iGPU through `gitops/platform/device-plugin` (`devic.es/dri`), so the container needs no privileges.
 
 ## Limits to know about
 - **Photos have no off-site backup yet.** Longhorn keeps two copies on two nodes, which doesn't protect against deletion, theft or a bad volume. Keep the originals on the phone until R2 or an external drive backup is running.

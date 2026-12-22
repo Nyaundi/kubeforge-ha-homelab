@@ -1,0 +1,43 @@
+# The server creates its own restricted role (sparky_app) at startup, so it needs the bootstrap
+# superuser that a CNPG app user doesn't have.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: sparkyfitness-db, labels: { app: sparkyfitness-db } }
+spec:
+  serviceName: sparkyfitness-db
+  replicas: 1
+  selector: { matchLabels: { app: sparkyfitness-db } }
+  template:
+    metadata: { labels: { app: sparkyfitness-db } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: postgres
+          image: postgres:18.3-alpine
+          ports: [{ name: postgres, containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: sparky }
+            - { name: POSTGRES_DB, value: sparkyfitness }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: sparkyfitness, key: SPARKY_FITNESS_DB_PASSWORD } } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          readinessProbe: { exec: { command: [pg_isready, -U, sparky, -d, sparkyfitness] }, periodSeconds: 10 }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        resources: { requests: { storage: 5Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: sparkyfitness-db }
+spec:
+  selector: { app: sparkyfitness-db }
+  ports: [{ name: postgres, port: 5432, targetPort: postgres }]

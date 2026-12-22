@@ -108,6 +108,18 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
+  name: device-plugin
+  namespace: argocd
+  annotations: { argocd.argoproj.io/sync-wave: "0" }
+spec:
+  project: default
+  source: { repoURL: {{ $v.repoURL }}, targetRevision: {{ $v.revision }}, path: gitops/platform/device-plugin }
+  destination: { server: https://kubernetes.default.svc, namespace: kube-system }
+  {{- include "app.sync" . | nindent 2 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
   name: longhorn-config
   namespace: argocd
   annotations: { argocd.argoproj.io/sync-wave: "0" }
@@ -143,6 +155,8 @@ spec:
           kubernetesIngress: { enabled: true }
           kubernetesGateway: { enabled: false }
         ports:
+          # Default is 60s, which cuts off large photo and video uploads to Immich.
+          web: { transport: { respondingTimeouts: { readTimeout: 600s } } }
           websecure: { expose: { default: false } }   # phase 1: HTTP on the LAN (ADR 0016)
         accessLog: { enabled: true, format: json }
         metrics: { prometheus: { serviceMonitor: { enabled: true } } }

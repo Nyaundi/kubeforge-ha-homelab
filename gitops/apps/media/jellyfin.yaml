@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: jellyfin-seed }
+data:
+  # Copied once, on first start only; later changes in the Jellyfin UI are kept.
+  encoding.xml: |
+    <?xml version="1.0" encoding="utf-8"?>
+    <EncodingOptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+      <HardwareAccelerationType>qsv</HardwareAccelerationType>
+      <QsvDevice>/dev/dri/renderD128</QsvDevice>
+      <EnableTonemapping>true</EnableTonemapping>
+      <EnableThrottling>true</EnableThrottling>
+      <EnableSegmentDeletion>true</EnableSegmentDeletion>
+      <HardwareDecodingCodecs>
+        <string>h264</string>
+        <string>hevc</string>
+        <string>mpeg2video</string>
+        <string>vc1</string>
+        <string>vp8</string>
+        <string>vp9</string>
+      </HardwareDecodingCodecs>
+    </EncodingOptions>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: jellyfin, labels: { app: jellyfin } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: jellyfin } }
+  template:
+    metadata: { labels: { app: jellyfin } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector: { kubernetes.io/hostname: k3s-2 }   # the iGPU and the movies volume
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        supplementalGroups: [990]                       # render group on k3s-2
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: seed
+          image: jellyfin/jellyfin:12.4
+          command: [sh, -c, "mkdir -p /config/config && [ -f /config/config/encoding.xml ] || cp /seed/encoding.xml /config/config/encoding.xml"]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: config, mountPath: /config }, { name: seed, mountPath: /seed }]
+      containers:
+        - name: jellyfin
+          image: jellyfin/jellyfin:12.4
+          ports: [{ name: http, containerPort: 8096 }]
+          env: [{ name: JELLYFIN_PublishedServerUrl, value: "http://jellyfin.lab.njsafaris.com" }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { memory: 3Gi, squat.ai/dri: 1 }
+          startupProbe: { httpGet: { path: /health, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /health, port: http }, periodSeconds: 10 }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            - { name: cache, mountPath: /cache }
+            - { name: movies, mountPath: /media, readOnly: true }
+      volumes:
+        - { name: config, persistentVolumeClaim: { claimName: jellyfin-config } }
+        - { name: movies, persistentVolumeClaim: { claimName: movies } }
+        - { name: cache, emptyDir: { sizeLimit: 20Gi } }
+        - { name: seed, configMap: { name: jellyfin-seed } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: jellyfin }
+spec:
+  selector: { app: jellyfin }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: jellyfin }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: jellyfin.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: jellyfin, port: { name: http } } } }]

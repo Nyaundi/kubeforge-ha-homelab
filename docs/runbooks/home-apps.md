@@ -21,3 +21,7 @@ Jellyfin runs on k3s-2 and uses its Intel iGPU through `gitops/platform/device-p
 - **Volume sizes are interim** (movies 60 GiB, photos 60 GiB, shared 20 GiB) until a media drive is fitted.
 - **k3s-2 down means no movies and no shared folders.** Both are pinned there for the iGPU and the movies volume.
 - **HTTP only** until the `*.lab` certificate is in place.
+
+## Jellyfin on the TV
+
+Open `tv.lab.njsafaris.com` in the TV's browser, download the app, and allow the browser to install it. The page is temporary ([ADR 0018](../decisions/0018-tv-app-sideload.md)). Server address in the app: `http://jellyfin.lab.njsafaris.com`.

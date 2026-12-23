@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tv-setup
+  # temporary, see docs/decisions/0018-tv-app-sideload.md
+  labels: { pod-security.kubernetes.io/enforce: restricted }

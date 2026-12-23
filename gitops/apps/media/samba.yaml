@@ -1,4 +1,4 @@
-# House file share: smb://192.168.1.41 (Mac, phones) or \\192.168.1.41 (Windows). "Movies" feeds Jellyfin.
+# House file share: smb://192.168.1.41 (Mac, phones) or \\192.168.1.41 (Windows). "Movies" feeds Jellyfin, "Music" feeds Navidrome and Jellyfin.
 apiVersion: apps/v1
 kind: Deployment
 metadata: { name: samba, labels: { app: samba } }
@@ -23,6 +23,7 @@ spec:
             - { name: SAMBA_CONF_MAP_TO_GUEST, value: "Never" }
             - { name: SAMBA_GLOBAL_STANZA, value: "server min protocol = SMB3; smb encrypt = desired" }
             - { name: SAMBA_VOLUME_CONFIG_movies, value: "[Movies]; path = /shares/movies; valid users = home; guest ok = no; read only = no; browseable = yes; create mask = 0664; directory mask = 0775" }
+            - { name: SAMBA_VOLUME_CONFIG_music, value: "[Music]; path = /shares/music; valid users = home; guest ok = no; read only = no; browseable = yes; create mask = 0664; directory mask = 0775" }
             - { name: SAMBA_VOLUME_CONFIG_shared, value: "[Shared]; path = /shares/shared; valid users = home; guest ok = no; read only = no; browseable = yes; create mask = 0664; directory mask = 0775" }
           envFrom: [{ secretRef: { name: samba-users } }]   # ACCOUNT_home
           securityContext:
@@ -34,9 +35,11 @@ spec:
           readinessProbe: { tcpSocket: { port: smb }, periodSeconds: 10 }
           volumeMounts:
             - { name: movies, mountPath: /shares/movies }
+            - { name: music, mountPath: /shares/music }
             - { name: shared, mountPath: /shares/shared }
       volumes:
         - { name: movies, persistentVolumeClaim: { claimName: movies } }
+        - { name: music, persistentVolumeClaim: { claimName: music } }
         - { name: shared, persistentVolumeClaim: { claimName: shared } }
 ---
 apiVersion: v1

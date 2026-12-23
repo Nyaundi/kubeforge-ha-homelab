@@ -1,0 +1,65 @@
+# Music server. Reads the "Music" share; apps connect with the Subsonic API.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: navidrome, labels: { app: navidrome } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }                        # SQLite: one writer
+  selector: { matchLabels: { app: navidrome } }
+  template:
+    metadata: { labels: { app: navidrome } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector: { kubernetes.io/hostname: k3s-2 }   # shares the music volume with Samba and Jellyfin
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: navidrome
+          image: deluan/navidrome:0.66.0@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f
+          ports: [{ name: http, containerPort: 4533 }]
+          env:
+            - { name: ND_MUSICFOLDER, value: /music }
+            - { name: ND_DATAFOLDER, value: /data }
+            - { name: ND_CACHEFOLDER, value: /cache }
+            - { name: ND_SCANNER_SCHEDULE, value: "@every 1h" }   # backstop for the file watcher
+            - { name: ND_SCANNER_WATCHERWAIT, value: 30s }        # let a copied album finish first
+            - { name: ND_ENABLEINSIGHTSCOLLECTOR, value: "false" }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 1Gi }
+          startupProbe: { httpGet: { path: /ping, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /ping, port: http }, periodSeconds: 10 }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: cache, mountPath: /cache }
+            - { name: tmp, mountPath: /tmp }
+            - { name: music, mountPath: /music, readOnly: true }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: navidrome-data } }
+        - { name: music, persistentVolumeClaim: { claimName: music } }
+        - { name: cache, emptyDir: { sizeLimit: 2Gi } }
+        - { name: tmp, emptyDir: { sizeLimit: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: navidrome }
+spec:
+  selector: { app: navidrome }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: navidrome }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: music.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: navidrome, port: { name: http } } } }]

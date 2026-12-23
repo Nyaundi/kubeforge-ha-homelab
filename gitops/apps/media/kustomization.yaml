@@ -1,4 +1,4 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: media
-resources: [namespace.yaml, sealed-secret.yaml, storage.yaml, jellyfin.yaml, samba.yaml]
+resources: [namespace.yaml, sealed-secret.yaml, storage.yaml, jellyfin.yaml, navidrome.yaml, samba.yaml]

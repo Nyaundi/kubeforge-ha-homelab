@@ -63,9 +63,11 @@ spec:
             - { name: config, mountPath: /config }
             - { name: cache, mountPath: /cache }
             - { name: movies, mountPath: /media, readOnly: true }
+            - { name: music, mountPath: /music, readOnly: true }
       volumes:
         - { name: config, persistentVolumeClaim: { claimName: jellyfin-config } }
         - { name: movies, persistentVolumeClaim: { claimName: movies } }
+        - { name: music, persistentVolumeClaim: { claimName: music } }
         - { name: cache, emptyDir: { sizeLimit: 20Gi } }
         - { name: seed, configMap: { name: jellyfin-seed } }
 ---

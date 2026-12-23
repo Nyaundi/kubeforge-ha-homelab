@@ -1,0 +1,61 @@
+# Temporary: serves the official Jellyfin Android TV APK to the living-room TV (ADR 0018).
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: tv-setup, labels: { app: tv-setup } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: tv-setup } }
+  template:
+    metadata: { labels: { app: tv-setup } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 101, runAsGroup: 101, fsGroup: 101, seccompProfile: { type: RuntimeDefault } }
+      initContainers:
+        # Downloads the release and refuses to start unless it matches the published checksum.
+        - name: fetch
+          image: nginxinc/nginx-unprivileged:1.31.7-alpine3.24
+          command: [sh, -ec]
+          args:
+            - |
+              curl -fsSL --retry 5 -o /srv/jellyfin.apk "$URL"
+              echo "$SHA256  /srv/jellyfin.apk" | sha256sum -c -
+          env:
+            - { name: URL, value: "https://github.com/jellyfin/jellyfin-androidtv/releases/download/v0.20.3/jellyfin-androidtv-v0.20.3-release.apk" }
+            - { name: SHA256, value: db5c41231de546b9444c2a24d4c6b754f8479ce40bdfce1928ee3261fa00914a }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+          volumeMounts: [{ name: apk, mountPath: /srv }]
+      containers:
+        - name: web
+          image: nginxinc/nginx-unprivileged:1.31.7-alpine3.24
+          ports: [{ name: http, containerPort: 8080 }]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources: { requests: { cpu: 5m, memory: 16Mi }, limits: { memory: 64Mi } }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
+          volumeMounts:
+            - { name: apk, mountPath: /srv, readOnly: true }
+            - { name: web, mountPath: /web/index.html, subPath: index.html }
+            - { name: web, mountPath: /etc/nginx/conf.d/default.conf, subPath: default.conf }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: apk, emptyDir: { sizeLimit: 100Mi } }
+        - { name: tmp, emptyDir: { sizeLimit: 100Mi } }
+        - { name: web, configMap: { name: tv-setup-web } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: tv-setup }
+spec:
+  selector: { app: tv-setup }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: tv-setup }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: tv.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: tv-setup, port: { name: http } } } }]

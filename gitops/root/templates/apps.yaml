@@ -1,5 +1,5 @@
 {{- $v := .Values }}
-{{- range $app := list "fare-check" "homepage" "immich" "linkding" "media" "miniflux" "pairdrop" "sparkyfitness" "tailscale" "wallabag" }}
+{{- range $app := list "fare-check" "homepage" "immich" "linkding" "media" "miniflux" "pairdrop" "sparkyfitness" "tailscale" "tv-setup" "wallabag" }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application

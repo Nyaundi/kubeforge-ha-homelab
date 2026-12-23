@@ -4,6 +4,11 @@
         description: Jellyfin
         icon: jellyfin.png
         siteMonitor: http://jellyfin.media.svc
+    - Music:
+        href: http://music.lab.njsafaris.com
+        description: Navidrome
+        icon: navidrome.png
+        siteMonitor: http://navidrome.media.svc
     - Photos:
         href: http://photos.lab.njsafaris.com
         description: Immich

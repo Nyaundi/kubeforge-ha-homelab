@@ -22,3 +22,19 @@ spec:
   accessModes: [ReadWriteOnce]
   storageClassName: longhorn
   resources: { requests: { storage: 5Gi } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: music }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn            # purchases and rips: two copies
+  resources: { requests: { storage: 20Gi } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: navidrome-data }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: { requests: { storage: 2Gi } }

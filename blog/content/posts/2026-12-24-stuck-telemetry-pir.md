@@ -19,13 +19,13 @@ This post covers all three incidents. The full report, with the evidence, is [in
 
 All times are Nairobi time.
 
-| | What lost power | Public site down | k3s-1 back |
+| | What lost power | FareCheck down | k3s-1 back |
 |---|---|---|---|
 | A, 15:57 | One node, k3s-1 | No failed checks | 15:59 |
 | B, 18:12 | All three nodes | **26 min** | 19:18 |
 | C, 20:37 | All three nodes | **11 min** | **07:15 the next day** |
 
-The site was down for 37 minutes in total. I found no data loss: every database and storage volume came back healthy.
+[FareCheck](https://farecheck.co.ke) was down for 37 minutes in total. This blog and njsafaris.com run on the same cluster, so they went down with it. I found no data loss: every database and storage volume came back healthy.
 
 In each case the logs stop mid-stream with no shutdown sequence, and the next boot repairs the filesystem journal. That's a hard power loss, not a crash. The logs can't tell me why the power dropped.
 

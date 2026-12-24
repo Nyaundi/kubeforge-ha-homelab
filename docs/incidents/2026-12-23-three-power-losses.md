@@ -58,6 +58,8 @@ The Telegram chat itself wasn't read. Alert times below are derived from the ale
 | 07:15:34 | k3s-1 boots |
 | 07:16 | The stuck job clears, telemetry resumes, the alert closes |
 
+**Also seen by GitHub:** the uptime workflow got 530 from njsafaris.com and blog.njsafaris.com at 20:43 and opened issue 78. Its next run was at 01:15, so the issue stayed open about 4.5 hours. That is the workflow's slow schedule, not longer downtime: both sites had running replicas again by 20:47.
+
 **Other overnight impact:** Immich machine learning was unavailable from 20:48 to 07:17. For those 10.5 hours the cluster had two of three control-plane nodes, so losing one more would have stopped the API.
 
 ## Root causes

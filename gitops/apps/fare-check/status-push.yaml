@@ -44,7 +44,10 @@ metadata:
   name: status-push
 spec:
   schedule: "* * * * *"
-  concurrencyPolicy: Forbid
+  # Not Forbid: when a node loses power mid-push, its pod can never confirm it stopped, so the
+  # job stays active and Forbid blocks every later push (PIR 2026-12-23, 10 h 39 min of silence).
+  concurrencyPolicy: Replace
+  startingDeadlineSeconds: 60
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
   jobTemplate:

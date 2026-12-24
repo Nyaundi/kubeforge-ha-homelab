@@ -146,7 +146,9 @@ const CONDITIONS = [
   { key: "database", label: "Database is down (no ready Postgres replica)", ok: "Database is back", component: "database" },
   { key: "hosting", label: "Cluster has lost half or more of its nodes", ok: "Cluster nodes are back", component: "hosting" },
   { key: "errors", label: "Error rate is at or above 10%", ok: "Error rate is back to normal", component: "errors" },
-  { key: "telemetry", label: "No telemetry from the cluster (home power, internet or cluster down)", ok: "Cluster telemetry is back" },
+  { key: "telemetry", label: "No telemetry from the cluster (home power, internet or cluster down)",
+    // Said instead when the site still answers: the house is up, only the reporting is broken.
+    siteUpLabel: "Site is up, but the cluster has stopped sending telemetry (node or status-push problem)", ok: "Cluster telemetry is back" },
 ];
 
 async function lastStates(env, component, n) {
@@ -209,7 +211,9 @@ async function evaluateAlerts(env) {
   const open = raw ? JSON.parse(raw) : {}; // key -> { since, notified }
   const msgs = [];
   const pages = []; // [condition, status, since]
-  for (const c of CONDITIONS) {
+  const siteUp = (await lastStates(env, "website", 1))[0] === "ok";
+  for (const cond of CONDITIONS) {
+    const c = siteUp && cond.siteUpLabel ? { ...cond, label: cond.siteUpLabel } : cond;
     const bad = await failing(env, c, now);
     const o = open[c.key];
     if (bad && !o) {

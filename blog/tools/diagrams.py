@@ -505,10 +505,36 @@ def alert_path():
     s.save("alert-path")
 
 
+def night_timeline():
+    s = Svg(1600, 620, "Three power losses on 23 December 2026 and the telemetry alert that stayed open overnight, EAT")
+    s.text(60, 70, "Three power losses, one long false alarm", 40, INK, 800)
+    s.text(60, 106, "23 to 24 December 2026, EAT. Red: down. Amber: site up, but no telemetry. Green: fine.", 19, MUTED, 500)
+    x0, x1, t0, t1 = 250, 1540, 15 * 60, 32 * 60      # 15:00 .. 08:00 next day
+    X = lambda h, m=0: x0 + (h * 60 + m - t0) / (t1 - t0) * (x1 - x0)
+    rows = [("Public site", [((18, 12), (18, 38), RED), ((20, 37), (20, 48), RED)]),
+            ("Telemetry", [((18, 12), (18, 38), RED), ((18, 38), (19, 19), AMBER), ((20, 37), (20, 48), RED), ((20, 48), (31, 16), AMBER)]),
+            ("k3s-1", [((15, 57), (15, 59), RED), ((18, 12), (19, 18), RED), ((20, 37), (31, 15), RED)]),
+            ("k3s-2, k3s-3", [((18, 12), (18, 34), RED), ((20, 37), (20, 43), RED)])]
+    for i, (name, spans) in enumerate(rows):
+        y = 170 + i * 80
+        s.text(60, y + 31, name, 19, INK, 700)
+        s.add(f'<rect x="{x0}" y="{y}" width="{x1-x0}" height="46" rx="6" fill="{GREEN}" opacity="0.35"/>')
+        for a, b, c in spans:
+            s.add(f'<rect x="{X(*a):.0f}" y="{y}" width="{max(3, X(*b)-X(*a)):.0f}" height="46" fill="{c}"/>')
+    s.text(X(26), 170 + 80 + 30, "10 h 28 min: site up, alert still open", 17, BG, 700, "middle")
+    for h in range(15, 33, 2):
+        s.text(X(h), 515, f"{h % 24:02d}:00", 15, MUTED, 500, "middle", True)
+    s.text(60, 575, "Public downtime: 26 min + 11 min = 37 min. The two mini PCs restarted by themselves; the laptop, k3s-1, did not.", 19, INK, 600)
+    s.save("night-timeline")
+
+
 if __name__ == "__main__":
     for f in (hero, physical, control_plane, network, gitops, storage, observability, incident):
         f()
     OUT = PIR_OUT
     for f in (outage_timeline, alert_path):
         f()
+    OUT = os.path.join(os.path.dirname(OUT), "stuck-telemetry-pir")
+    os.makedirs(OUT, exist_ok=True)
+    night_timeline()
     print("wrote", sorted(os.listdir(OUT)))

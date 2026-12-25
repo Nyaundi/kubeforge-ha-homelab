@@ -71,7 +71,7 @@ They weren't really tested.
 | 3 | UPS for the router and nodes, with a clean shutdown when the battery runs low | Mitigate | P0 | Open since 21 Dec |
 | 4 | Confirm whether k3s-1 starts by itself, by unplugging it and plugging it back in | Recover | P1 | Open |
 | 5 | Decide whether FareCheck needs a standby outside the house | Mitigate | P1 | New |
-| 6 | Test the `Replace` fix for real: leave one node off for 10 minutes and watch telemetry continue | Verify | P2 | New |
+| 6 | Test the `Replace` fix for real: leave one node off for 10 minutes and watch telemetry continue | Verify | P2 | Done: [25 December](2026-12-25-two-power-cuts-database-stall.md) |
 
 A small UPS would probably have covered the 26 and 11 minute cuts. It would not have carried three hours. Only a much larger battery or a copy of the site somewhere else does that, which is why item 5 is new.
 

@@ -50,6 +50,11 @@
         description: "Read later"
         icon: wallabag-light.png
         siteMonitor: http://wallabag.wallabag.svc
+    - n8n:
+        href: http://n8n.lab.njsafaris.com
+        description: "Automation"
+        icon: n8n.png
+        siteMonitor: http://n8n.n8n.svc
 - Create:
     - LinkedIn:
         href: https://www.linkedin.com/in/james-nyaundi-devops

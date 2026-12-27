@@ -1,0 +1,82 @@
+# n8n: workflow automation. LAN and Tailscale only: it holds credentials for other services, so it must
+# never be added to a public tunnel. The AI assistant's sandbox is left out: it needs a privileged pod.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: n8n-data }
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources: { requests: { storage: 5Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: n8n, labels: { app: n8n } }
+spec:
+  replicas: 1                     # SQLite on an RWO volume: one writer
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: n8n } }
+  template:
+    metadata: { labels: { app: n8n } }
+    spec:
+      automountServiceAccountToken: false   # workflows get no access to the Kubernetes API
+      enableServiceLinks: false             # stops Kubernetes injecting N8N_PORT=tcp://...
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: n8n
+          image: docker.io/n8nio/n8n:3.7.6@sha256:159f0a34add1ebc16dfc788997f2c2d7efafc505527ce735564245520df7d7b4
+          ports: [{ name: http, containerPort: 5678 }]
+          env:
+            - { name: N8N_EDITOR_BASE_URL, value: "http://n8n.lab.njsafaris.com" }
+            - { name: N8N_WEBHOOK_URL, value: "http://n8n.lab.njsafaris.com" }
+            - { name: N8N_PROXY_HOPS, value: "1" }
+            - { name: N8N_SECURE_COOKIE, value: "false" }   # *.lab has no HTTPS yet; remove once it does
+            - { name: N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS, value: "true" }
+            - { name: N8N_DIAGNOSTICS_ENABLED, value: "false" }
+            - { name: GENERIC_TIMEZONE, value: Africa/Nairobi }
+            - { name: TZ, value: Africa/Nairobi }
+          envFrom: [{ secretRef: { name: n8n-key } }]       # N8N_ENCRYPTION_KEY: lose it and saved credentials are lost
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 50m, memory: 512Mi }   # about 410Mi idle, 600Mi at start
+            limits: { memory: 1Gi }
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /healthz/readiness, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 30, failureThreshold: 5 }
+          volumeMounts: [{ name: data, mountPath: /home/node/.n8n }]
+      volumes: [{ name: data, persistentVolumeClaim: { claimName: n8n-data } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: n8n }
+spec:
+  selector: { app: n8n }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: n8n }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: n8n.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: n8n, port: { name: http } } } }]
+---
+# Only Traefik and Homepage's status check can reach n8n.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: web-from-traefik }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: traefik } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: homepage } }
+      ports: [{ port: http }]

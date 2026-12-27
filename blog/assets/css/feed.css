@@ -1,0 +1,13 @@
+/* The RSS feed, when someone opens it in a browser. Colours match style.css. */
+@namespace h "http://www.w3.org/1999/xhtml";
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--muted:#6b6a65;--accent:#0b6e4f;--rule:#e4e1d9}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--fg:#ecebe6;--muted:#a3a29b;--accent:#4fc69a;--rule:#2b2b29}}
+rss{display:block;min-height:100vh;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+channel{display:block;max-width:44rem;margin:0 auto;padding:1.5rem 16px 3rem;overflow-wrap:anywhere}
+channel>title{display:block;font-size:1.6rem;font-weight:700;line-height:1.25}
+channel>link,channel>description,generator,language,lastBuildDate,item>link,guid,item>description{display:none}
+h|a{color:var(--accent)}
+h|strong{display:block}
+item{display:block;padding:1rem 0;border-top:1px solid var(--rule)}
+item>title{display:block;font-weight:700}
+pubDate{display:block;color:var(--muted);font-size:.875rem}

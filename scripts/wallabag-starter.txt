@@ -1,0 +1,11 @@
+# Starter articles for Wallabag: "URL tag1,tag2". Edit freely.
+# This repository is public, so keep private reading lists out of this file.
+https://blog.njsafaris.com/posts/homelab-status-december-2026/ kubeforge,homelab
+https://blog.njsafaris.com/posts/ha-kubernetes-rebuild-with-ansible/ kubeforge,homelab
+https://blog.njsafaris.com/posts/kubeforge-ha-kubernetes-homelab/ kubeforge,homelab
+https://blog.njsafaris.com/posts/power-outage-pir-no-alert/ kubeforge,homelab
+https://blog.njsafaris.com/posts/honest-view-count/ kubeforge,homelab
+https://blog.njsafaris.com/posts/stuck-telemetry-pir/ kubeforge,homelab
+https://blog.njsafaris.com/posts/database-waited-for-dead-node/ kubeforge,homelab
+https://doc.wallabag.org/user/articles/save/ wallabag,docs
+https://doc.wallabag.org/admin/internal_settings/ wallabag,docs

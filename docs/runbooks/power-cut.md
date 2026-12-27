@@ -11,6 +11,8 @@ kubectl config view --minify | grep server   # https://192.168.1.10:6443
 
 Public sites go down from step 1. Start about 15 minutes before the cut.
 
+First check that all three nodes are `Ready` (`kubectl get nodes`). If one is off, start it before step 1. Otherwise its database pods are likely to stay `Terminating` and step 2 won't finish.
+
 1. Stop the databases cleanly. This also leaves no database pods to get stuck later.
 
    ```bash

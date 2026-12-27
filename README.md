@@ -52,6 +52,7 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 | [`docs/build-log.md`](docs/build-log.md) | Every problem, cause, fix and lesson, numbered |
 | [`docs/runbooks/`](docs/runbooks) | Step-by-step procedures: HA control plane, blog and tunnel, monitoring |
 | [`docs/architecture.md`](docs/architecture.md) | Network, cluster, access and failure diagrams |
+| [`docs/security/`](docs/security) | Security reviews: what was measured, and which gaps are open |
 | [`scripts/ha/`](scripts/ha) | kubeadm HA bring-up and failover test |
 | [`gitops/`](gitops) | Argo CD app of apps: platform (Longhorn, MetalLB, Traefik, CNPG, Sealed Secrets) and apps |
 | [`k8s/`](k8s) | Manifests: blog, cloudflared, monitoring values |

@@ -9,7 +9,7 @@ Argo CD deploys everything under [`gitops/`](../../gitops) from `main` (ADR 0014
 | Homepage | http://home.lab.njsafaris.com | none |
 | Linkding | http://linkding.lab.njsafaris.com | `LINKDING_*` in `~/.config/kubeforge/app-credentials.env` |
 | Miniflux | http://miniflux.lab.njsafaris.com | `MINIFLUX_*` in the same file |
-| Wallabag | http://wallabag.lab.njsafaris.com | `wallabag` / `wallabag`: **change it on first login** |
+| Wallabag | http://wallabag.lab.njsafaris.com | `wallabag` / `wallabag`: **change it on first login**, see [Wallabag runbook](wallabag.md) |
 | Argo CD | http://argocd.lab.njsafaris.com | `admin`, password below |
 | Longhorn | http://longhorn.lab.njsafaris.com | none: LAN only, add auth before exposing anywhere |
 | Grafana | http://grafana.lab.njsafaris.com | `admin`, see [monitoring runbook](monitoring.md) |

@@ -1,7 +1,7 @@
 {{- /* Hugo's default feed, plus a stylesheet and XHTML links so that it is readable in a browser.
        Feed readers ignore the h: elements. The browser's own XML viewer is blocked by our CSP. */ -}}
 {{- $pages := .RegularPages -}}
-{{- if .IsHome }}{{ $pages = site.RegularPages }}{{ end -}}
+{{- if .IsHome }}{{ $pages = where site.RegularPages "Params.nofeed" "!=" true }}{{ end -}}
 {{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
 {{ with resources.Get "css/feed.css" | fingerprint }}{{ printf "<?xml-stylesheet type=\"text/css\" href=\"%s\"?>" .RelPermalink | safeHTML }}{{ end }}
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:h="http://www.w3.org/1999/xhtml">

@@ -27,3 +27,11 @@ article table { display: block; max-width: 100%; overflow-x: auto; }
 .social a{margin-right:.9rem;white-space:nowrap}
 .author-box{margin-top:2.5rem;padding:1rem 1.25rem;border:1px solid var(--rule);border-radius:8px}
 .author-box p{margin:.3rem 0}
+
+/* Photos: portraits stay small on About and sit in two columns in the gallery. */
+article .author-box img{float:left;width:72px;height:72px;margin:.2rem 1rem .5rem 0;border-radius:50%}
+.author-box::after{content:"";display:block;clear:both}
+.page-about img[src*="james-"]{max-width:16rem}
+.page-gallery p:not(:has(img)){margin:0}
+@media (min-width:36rem){.page-gallery{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.page-gallery>h1,.page-gallery>p:first-of-type,.page-gallery>p:last-of-type{grid-column:1/-1}.page-gallery>p{margin:0}.page-gallery img{margin:0;width:100%}}

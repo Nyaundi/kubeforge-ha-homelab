@@ -11,7 +11,7 @@
 <body>
   <header class="wrap site-header">
     <a class="brand" href="{{ "/" | relURL }}">{{ site.Title }}</a>
-    <nav><a href="{{ "/posts/" | relURL }}">Posts</a><a href="{{ "/about/" | relURL }}">About</a><a href="{{ site.Params.github }}">GitHub</a><a href="{{ "/index.xml" | relURL }}">RSS</a></nav>
+    <nav><a href="{{ "/posts/" | relURL }}">Posts</a><a href="{{ "/about/" | relURL }}">About</a><a href="{{ "/gallery/" | relURL }}">Gallery</a><a href="{{ site.Params.github }}">GitHub</a><a href="{{ "/index.xml" | relURL }}">RSS</a></nav>
   </header>
   <main class="wrap">{{ block "main" . }}{{ end }}</main>
   <footer class="wrap site-footer">Served from a pod on a 3-node homelab in Nairobi, through a Cloudflare Tunnel. Source on <a href="{{ site.Params.github }}">GitHub</a>.<br>{{ site.Params.author }}: {{ partial "social.html" . }}</footer>

@@ -16,7 +16,8 @@ spec:
   template:
     metadata: { labels: { app: wallabag } }
     spec:
-      securityContext: { seccompProfile: { type: RuntimeDefault } }
+      # PHP runs as nobody (65534). Without fsGroup the image volume belongs to root and pictures can't be saved.
+      securityContext: { fsGroup: 65534, seccompProfile: { type: RuntimeDefault } }
       initContainers:
         # Create the schema once, guarded: wallabag:install on an existing schema would reset it.
         # The image's POPULATE_DATABASE only works with a Postgres superuser and a database that

@@ -7,34 +7,49 @@ L = {"type": "loki", "uid": "loki"}
 panels, y = [], 0
 
 def add(title, typ, ds, expr, w, h, x, desc="", legend="", instant=False, **extra):
-    t = {"refId": "A", "expr": expr, "datasource": ds}
-    if ds is P:
-        t.update({"legendFormat": legend, "instant": instant, "range": not instant})
-    else:
-        t["queryType"] = "range"
+    """expr is one query, or a list of (legend, query) pairs."""
+    pairs = expr if isinstance(expr, list) else [(legend, expr)]
+    targets = []
+    for i, (name, e) in enumerate(pairs):
+        t = {"refId": "ABCDEFGH"[i], "expr": e, "datasource": ds, "legendFormat": name}
+        if ds is P:
+            t.update({"instant": instant, "range": not instant})
+        else:
+            t["queryType"] = "instant" if instant else "range"
+        targets.append(t)
     p = {"id": len(panels) + 1, "title": title, "description": desc, "type": typ, "datasource": ds,
-         "gridPos": {"x": x, "y": y, "w": w, "h": h}, "targets": [t],
+         "gridPos": {"x": x, "y": y, "w": w, "h": h}, "targets": targets,
          "options": {}, "fieldConfig": {"defaults": {}, "overrides": []}}
     p.update(extra)
     panels.append(p)
 
 stat = {"options": {"colorMode": "value", "graphMode": "area", "textMode": "value",
                     "reduceOptions": {"calcs": ["lastNotNull"]}}}
-ev = lambda e, o=".*": f'sum(increase(farecheck_events_total{{event="{e}",outcome=~"{o}"}}[$__range]))'
+whole = {**stat, "fieldConfig": {"defaults": {"decimals": 0}, "overrides": []}}
+# Events are counted from the app's logs, not from farecheck_events_total. That counter has no series
+# until the first event after a restart, so increase() misses that event and shows "No data" before it.
+# "or vector(0)" turns "nothing happened" into 0.
+# Limits: Loki keeps 7 days, so longer ranges undercount. A 0 can also mean the site was down.
+LOG = '{namespace="fare-check", container="fare-check"} | json | msg="event"'
+def ev(e, o=".*", rng="$__range"):
+    return f'sum(count_over_time({LOG} | event="{e}" | outcome=~"{o}" [{rng}])) or vector(0)'
 
-add("Page views", "stat", P, 'sum(increase(farecheck_page_views_total[$__range]))', 4, 4, 0, instant=True, **stat)
-add("Verified users (OTP ok)", "stat", P, ev("otp_verify", "ok"), 4, 4, 4, instant=True, **stat)
-add("Lookups", "stat", P, ev("lookup", "no_flag|flagged|under_review"), 4, 4, 8, instant=True, **stat)
-add("Flagged results", "stat", P, ev("lookup", "flagged"), 4, 4, 12, instant=True, **stat)
-add("Reports accepted", "stat", P, ev("report", "ok"), 4, 4, 16, instant=True, **stat)
-add("Disputes opened", "stat", P, ev("dispute", "ok"), 4, 4, 20, instant=True, **stat)
+add("Page views", "stat", P, 'sum(increase(farecheck_page_views_total[$__range]))', 4, 4, 0, instant=True, **whole)
+add("Verified users (OTP ok)", "stat", L, ev("otp_verify", "ok"), 4, 4, 4, instant=True, **whole)
+add("Lookups", "stat", L, ev("lookup", "no_flag|flagged|under_review"), 4, 4, 8, instant=True, **whole)
+add("Flagged results", "stat", L, ev("lookup", "flagged"), 4, 4, 12, instant=True, **whole)
+add("Reports accepted", "stat", L, ev("report", "ok"), 4, 4, 16, instant=True, **whole)
+add("Disputes opened", "stat", L, ev("dispute", "ok"), 4, 4, 20, instant=True, **whole)
 y += 4
-add("Funnel: views → verify → lookup → report", "timeseries", P,
-    'sum by (event) (increase(farecheck_events_total{event=~"otp_request|otp_verify|lookup|report",outcome!~"bad_.*|no_session|rate_limited|error"}[1h]))',
-    12, 8, 0, legend="{{event}}", desc="Hourly counts of each step.")
-add("Rejected actions (abuse signals)", "timeseries", P,
-    'sum by (event, outcome) (increase(farecheck_events_total{outcome=~"bad_.*|duplicate_code|already_reported|self_report|rate_limited|not_owner|no_session"}[1h]))',
-    12, 8, 12, legend="{{event}} {{outcome}}",
+DONE = "ok|no_flag|flagged|under_review"
+add("Funnel: views → verify → lookup → report", "timeseries", L,
+    [(e, ev(e, DONE, "1h")) for e in ("otp_request", "otp_verify", "lookup", "report")],
+    12, 8, 0, desc="Hourly counts of each step, from the app's logs.")
+BAD = "bad_.*|duplicate_code|already_reported|self_report|rate_limited|not_owner|no_session"
+add("Rejected actions (abuse signals)", "timeseries", L,
+    [("all rejected", f'sum(count_over_time({LOG} | outcome=~"{BAD}" [1h])) or vector(0)'),
+     ("{{event}} {{outcome}}", f'sum by (event, outcome) (count_over_time({LOG} | outcome=~"{BAD}" [1h]))')],
+    12, 8, 12,
     desc="Spikes in duplicate codes, self-reports or rate limits suggest someone gaming reports.")
 y += 8
 add("Requests per second by status", "timeseries", P,

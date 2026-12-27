@@ -1,7 +1,12 @@
 title: KubeForge
 theme: dark
 color: slate
-headerStyle: clean
+headerStyle: underlined
+target: _blank
+statusStyle: dot
 layout:
-  Platform: { style: row, columns: 4 }
-  Apps: { style: row, columns: 4 }
+  - Infrastructure: { style: column }
+  - Apps: { style: column }
+  - Create: { style: column }
+  - Consume: { style: column }
+  - Tools: { style: row, columns: 3 }

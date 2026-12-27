@@ -1,6 +1,17 @@
+- search:
+    provider: google
+    target: _blank
+    focus: true
 - kubernetes:
     cluster: { show: true, cpu: true, memory: true, showLabel: true, label: "kubeforge" }
     nodes: { show: true, cpu: true, memory: true, showLabel: true }
+- openmeteo:
+    label: Nairobi
+    latitude: -1.29
+    longitude: 36.82
+    timezone: Africa/Nairobi
+    units: metric
+    cache: 30
 - datetime:
     text_size: xl
     format: { timeStyle: short, dateStyle: long }

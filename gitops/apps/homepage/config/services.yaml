@@ -1,64 +1,109 @@
-- Home:
-    - Movies:
-        href: http://jellyfin.lab.njsafaris.com
-        description: Jellyfin
-        icon: jellyfin.png
-        siteMonitor: http://jellyfin.media.svc
-    - Music:
-        href: http://music.lab.njsafaris.com
-        description: Navidrome
-        icon: navidrome.png
-        siteMonitor: http://navidrome.media.svc
+- Infrastructure:
+    - Grafana:
+        href: http://grafana.lab.njsafaris.com
+        description: "Metrics and logs"
+        icon: grafana.png
+    - Argo CD:
+        href: http://argocd.lab.njsafaris.com
+        description: "GitOps"
+        icon: argo-cd.png
+    - Longhorn:
+        href: http://longhorn.lab.njsafaris.com
+        description: "Storage"
+        icon: longhorn.png
+    - Status page:
+        href: https://status.farecheck.co.ke
+        description: "Checked from outside the house"
+        icon: uptime-kuma.png
+        siteMonitor: https://status.farecheck.co.ke
+    - Cloudflare:
+        href: https://dash.cloudflare.com
+        description: "DNS and tunnels"
+        icon: cloudflare.png
+    - GitHub:
+        href: https://github.com/Nyaundi/kubeforge-ha-homelab
+        description: "Source of truth"
+        icon: github-light.png
+- Apps:
     - Photos:
         href: http://photos.lab.njsafaris.com
-        description: Immich
+        description: "Immich"
         icon: immich.png
         siteMonitor: http://immich-server.immich.svc
     - Send files:
         href: http://drop.lab.njsafaris.com
-        description: PairDrop, device to device
+        description: "PairDrop, device to device"
         icon: pairdrop.png
         siteMonitor: http://pairdrop.pairdrop.svc
     - Health:
         href: http://health.lab.njsafaris.com
-        description: SparkyFitness
-        icon: sparkyfitness.png
+        description: "SparkyFitness"
+        icon: mdi-heart-pulse
         siteMonitor: http://sparkyfitness-web.sparkyfitness.svc
-- Apps:
     - Linkding:
         href: http://linkding.lab.njsafaris.com
-        description: Bookmarks
+        description: "Bookmarks"
         icon: linkding.png
         siteMonitor: http://linkding.linkding.svc
-    - Miniflux:
-        href: http://miniflux.lab.njsafaris.com
-        description: RSS reader
-        icon: miniflux.png
-        siteMonitor: http://miniflux.miniflux.svc
     - Wallabag:
         href: http://wallabag.lab.njsafaris.com
-        description: Read later
-        icon: wallabag.png
+        description: "Read later"
+        icon: wallabag-light.png
         siteMonitor: http://wallabag.wallabag.svc
+- Create:
+    - LinkedIn:
+        href: https://www.linkedin.com/in/james-nyaundi-devops
+        description: "Profile and posts"
+        icon: linkedin.png
+    - X:
+        href: https://x.com/nyaundi_devops
+        description: "@nyaundi_devops"
+        icon: x.png
+    - Medium:
+        href: https://medium.com/@jamesmabuka260
+        description: "Articles"
+        icon: medium-light.png
     - Blog:
-        href: https://njsafaris.com
-        description: njsafaris.com (public)
+        href: https://blog.njsafaris.com
+        description: "Public"
         icon: hugo.png
+        siteMonitor: https://blog.njsafaris.com
+- Consume:
+    - Movies:
+        href: http://jellyfin.lab.njsafaris.com
+        description: "Jellyfin"
+        icon: jellyfin.png
+        siteMonitor: http://jellyfin.media.svc
+    - Music:
+        href: http://music.lab.njsafaris.com
+        description: "Navidrome"
+        icon: navidrome.png
+        siteMonitor: http://navidrome.media.svc
+    - Miniflux:
+        href: http://miniflux.lab.njsafaris.com
+        description: "RSS reader"
+        icon: miniflux-light.png
+        siteMonitor: http://miniflux.miniflux.svc
+    - Hacker News:
+        href: https://news.ycombinator.com
+        description: "Tech news"
+        icon: hacker-news.png
+    - YouTube:
+        href: https://www.youtube.com
+        description: "Videos"
+        icon: youtube.png
+- Tools:
+    - Claude:
+        href: https://claude.ai
+        description: "AI assistant"
+        icon: claude-ai.png
+    - FareCheck:
+        href: https://farecheck.co.ke
+        description: "Public"
+        icon: mdi-car-search
+        siteMonitor: https://farecheck.co.ke
+    - NJ Safaris:
+        href: https://njsafaris.com
+        description: "Public"
+        icon: mdi-taxi
         siteMonitor: https://njsafaris.com
-- Platform:
-    - Argo CD:
-        href: http://argocd.lab.njsafaris.com
-        description: GitOps
-        icon: argo-cd.png
-    - Longhorn:
-        href: http://longhorn.lab.njsafaris.com
-        description: Storage
-        icon: longhorn.png
-    - Grafana:
-        href: http://grafana.lab.njsafaris.com
-        description: Metrics, logs, visitors
-        icon: grafana.png
-    - GitHub:
-        href: https://github.com/Nyaundi/kubeforge-ha-homelab
-        description: Source of truth
-        icon: github.png

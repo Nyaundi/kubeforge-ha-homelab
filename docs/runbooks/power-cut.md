@@ -55,6 +55,8 @@ First check that all three nodes are `Ready` (`kubectl get nodes`). If one is of
 
 Symptom: one node is `NotReady`, a database shows 0 ready, and one of its pods is `Terminating` on the dead node. The operator waits for that pod.
 
+Since [ADR 0020](../decisions/0020-database-recovery-with-a-dead-node.md), database pods are no longer evicted from a dead node, so this should be rare. It can still happen if a pod was already being deleted when its node lost power.
+
 **First choice:** start the dead node. The database recovers by itself.
 
 **If it can't be started:** go and confirm the node is really off. Then remove the stuck pod:

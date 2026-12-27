@@ -10,6 +10,7 @@ LAN-only (`*.lab.njsafaris.com` resolves to the private address 192.168.1.40).
 | Immich (photos) | <http://photos.lab.njsafaris.com> | `immich` |
 | PairDrop (device to device) | <http://drop.lab.njsafaris.com> | `pairdrop` |
 | SparkyFitness (health) | <http://health.lab.njsafaris.com> | `sparkyfitness` |
+| n8n (automation), see [its runbook](n8n.md) | <http://n8n.lab.njsafaris.com> | `n8n` |
 
 ## Adding movies
 Connect to `smb://192.168.1.41`, open **Movies**, and use one folder per film: `Charade (1963)/Charade (1963).mp4`. Jellyfin sees the folder as `/media`, read-only.

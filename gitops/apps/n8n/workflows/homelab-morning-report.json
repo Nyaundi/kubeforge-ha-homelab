@@ -1,0 +1,292 @@
+{
+  "id": "homelabmorning01",
+  "name": "Homelab and website morning report",
+  "nodes": [
+    {
+      "id": "manual",
+      "name": "Run by hand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "sched",
+      "name": "Every day at 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "nodes",
+      "name": "Nodes ready",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "url": "http://kube-prometheus-stack-prometheus.monitoring.svc:9090/api/v1/query",
+        "options": {
+          "timeout": 20000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "dbs",
+      "name": "Databases ready",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "url": "http://kube-prometheus-stack-prometheus.monitoring.svc:9090/api/v1/query",
+        "options": {
+          "timeout": 20000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "sum(kube_pod_status_ready{condition=\"true\",pod=~\".*-db-[0-9]+\"})"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "disk",
+      "name": "Fullest volume",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "url": "http://kube-prometheus-stack-prometheus.monitoring.svc:9090/api/v1/query",
+        "options": {
+          "timeout": 20000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "100 * max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes)"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "site",
+      "name": "FareCheck status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "url": "https://status.farecheck.co.ke/api/status.json",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "blog",
+      "name": "Blog feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "url": "https://blog.njsafaris.com/index.xml",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "feed"
+            }
+          }
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "msg",
+      "name": "Write the message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const NODES = 3, DATABASES = 8;   // change these when you add a node or a database copy\nconst number = (name) => {\n  const v = $(name).first().json?.data?.result?.[0]?.value?.[1];\n  return v === undefined ? null : Number(v);\n};\nconst nodes = number('Nodes ready'), dbs = number('Databases ready'), disk = number('Fullest volume');\nconst site = $('FareCheck status').first().json;\nconst blogUp = String($('Blog feed').first().json.feed || '').includes('<rss');\nconst problems = [];\nfor (const [name, v] of [['nodes', nodes], ['databases', dbs], ['volumes', disk]]) if (v === null) problems.push(`No data for ${name}`);\nif (nodes !== null && nodes < NODES) problems.push(`Only ${nodes} of ${NODES} nodes are ready`);\nif (dbs !== null && dbs < DATABASES) problems.push(`Only ${dbs} of ${DATABASES} database copies are ready`);\nif (disk !== null && disk > 80) problems.push(`A volume is ${Math.round(disk)}% full`);\nif (!site.components) problems.push('The status page did not answer');\nelse for (const c of site.components) if (c.state !== 'ok') problems.push(`FareCheck ${c.name}: ${c.state}`);\nif (site.monitoring_delayed) problems.push('Outside monitoring is delayed');\nif (!blogUp) problems.push('The blog did not answer');\nconst esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst facts = `Nodes ${nodes ?? '?'}/${NODES}, databases ${dbs ?? '?'}/${DATABASES}, fullest volume ${disk === null ? '?' : Math.round(disk) + '%'}, FareCheck ${site.overall ?? '?'}, blog ${blogUp ? 'ok' : 'down'}`;\nreturn [{ json: { text: [problems.length ? '<b>Homelab: needs attention</b>' : '<b>Homelab: all good</b>', ...problems.map((p) => '• ' + esc(p)), facts].join('\\n') } }];"
+      }
+    },
+    {
+      "id": "telegram",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Run by hand": {
+      "main": [
+        [
+          {
+            "node": "Nodes ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every day at 07:00": {
+      "main": [
+        [
+          {
+            "node": "Nodes ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nodes ready": {
+      "main": [
+        [
+          {
+            "node": "Databases ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Databases ready": {
+      "main": [
+        [
+          {
+            "node": "Fullest volume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fullest volume": {
+      "main": [
+        [
+          {
+            "node": "FareCheck status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FareCheck status": {
+      "main": [
+        [
+          {
+            "node": "Blog feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blog feed": {
+      "main": [
+        [
+          {
+            "node": "Write the message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the message": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Nairobi"
+  },
+  "active": false
+}

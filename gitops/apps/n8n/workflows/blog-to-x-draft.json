@@ -1,0 +1,298 @@
+{
+  "id": "blogtoxdraft0001",
+  "name": "Blog post to X draft",
+  "nodes": [
+    {
+      "id": "manual",
+      "name": "Run by hand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "sched",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "5 * * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rss",
+      "name": "Read the blog feed",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "url": "https://blog.njsafaris.com/index.xml",
+        "options": {}
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "pick",
+      "name": "Pick new posts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const DAYS = 7;   // older posts are ignored, so the first run does not send your whole archive\nconst seen = $getWorkflowStaticData('global').seen || [];\nreturn $input.all().map((i) => i.json)\n  .filter((p) => p.link && Date.now() - new Date(p.isoDate || p.pubDate) < DAYS * 864e5 && !seen.includes(p.link))\n  .slice(0, 3)\n  .map((p) => ({ json: { key: p.link, link: p.link, title: p.title } }));"
+      }
+    },
+    {
+      "id": "page",
+      "name": "Read the post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "url": "={{ $json.link }}",
+        "options": {
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "html"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ask",
+      "name": "Write the request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const SYSTEM = `You draft X posts for a DevOps engineer who runs a Kubernetes homelab in Nairobi and writes about what breaks.\nVoice: first person, plain words, short sentences, specific. No hashtags, no hype, no emoji. Lead with the most surprising concrete fact.\nUse only facts and numbers that are in the article. Never add or round one.\nWrite three different drafts, each under 230 characters. Leave the link out: it is added later.`;\nreturn $input.all().map((item, i) => {\n  const post = $('Pick new posts').all()[i].json;\n  const html = item.json.html || '';\n  const main = (html.match(/<article[\\s\\S]*<\\/article>/i) || html.match(/<main[\\s\\S]*<\\/main>/i) || [html])[0];\n  const text = main.replace(/<(script|style)[\\s\\S]*?<\\/\\1>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n  return { json: { problem: text ? null : 'the post could not be read', request: {\n    model: 'claude-opus-5-6', max_tokens: 16000, fallbacks: 'default', system: SYSTEM,\n    output_config: { effort: 'medium', format: { type: 'json_schema', schema: {\n      type: 'object', additionalProperties: false, required: ['drafts'],\n      properties: { drafts: { type: 'array', items: { type: 'string' } } } } } },\n    messages: [{ role: 'user', content: `<title>${post.title}</title>\\n<article>\\n${text || 'empty'}\\n</article>` }],\n  } } };\n});"
+      }
+    },
+    {
+      "id": "claude",
+      "name": "Ask Claude",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "options": {
+          "timeout": 300000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "msg",
+      "name": "Write the message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst answer = (r) => {   // the reply text, or an error\n  if (r.error || !r.content) return { error: r.error?.message || 'no reply from the API' };\n  if (r.stop_reason !== 'end_turn') return { error: `Claude stopped early: ${r.stop_reason}` };\n  return { text: r.content.filter((b) => b.type === 'text').map((b) => b.text).join('') };\n};\n// A failed item is tried again on the next run. After three failed runs you get one message and it stops.\nconst memory = $getWorkflowStaticData('global');\nmemory.fails = memory.fails || {};\nconst giveUp = (key) => (memory.fails[key] = (memory.fails[key] || 0) + 1) >= 3;\n\nconst out = [];\n$input.all().forEach((item, i) => {\n  const post = $('Pick new posts').all()[i].json;\n  const problem = $('Write the request').all()[i].json.problem;\n  const reply = problem ? { error: problem } : answer(item.json);\n  let drafts = [];\n  if (!reply.error) {\n    try { drafts = JSON.parse(reply.text).drafts.filter((d) => d.length <= 250).slice(0, 3); } catch { /* handled below */ }\n    if (!drafts.length) reply.error = 'no usable draft came back';\n  }\n  if (reply.error && !giveUp(post.key)) return;\n  // The link opens X with the text filled in. Nothing is posted until you press Post.\n  const body = reply.error ? `No draft: ${esc(reply.error)}` : drafts.map((d, n) =>\n    `${n + 1}. ${esc(d)}\\n<a href=\"https://x.com/intent/post?text=${encodeURIComponent(d)}&amp;url=${encodeURIComponent(post.link)}\">Open in X</a>`).join('\\n\\n');\n  out.push({ json: { key: post.key, text: `<b>New blog post</b>\\n${esc(post.title)}\\n\\n${body}` } });\n});\nreturn out;"
+      }
+    },
+    {
+      "id": "telegram",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "remember",
+      "name": "Remember it was sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Runs only after Telegram accepted the message, so a power cut cannot lose one.\n// n8n saves this memory for scheduled runs only: a run by hand always starts fresh.\nconst memory = $getWorkflowStaticData('global');\nconst done = $('Write the message').all().map((i) => i.json.key);\nmemory.seen = [...(memory.seen || []), ...done].slice(-500);\nfor (const key of done) delete (memory.fails || {})[key];\nreturn done.map((key) => ({ json: { key } }));"
+      }
+    }
+  ],
+  "connections": {
+    "Run by hand": {
+      "main": [
+        [
+          {
+            "node": "Read the blog feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Read the blog feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the blog feed": {
+      "main": [
+        [
+          {
+            "node": "Pick new posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick new posts": {
+      "main": [
+        [
+          {
+            "node": "Read the post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the post": {
+      "main": [
+        [
+          {
+            "node": "Write the request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the request": {
+      "main": [
+        [
+          {
+            "node": "Ask Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Claude": {
+      "main": [
+        [
+          {
+            "node": "Write the message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the message": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Telegram": {
+      "main": [
+        [
+          {
+            "node": "Remember it was sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Nairobi"
+  },
+  "active": false
+}

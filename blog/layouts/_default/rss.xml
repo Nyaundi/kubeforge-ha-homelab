@@ -1,0 +1,33 @@
+{{- /* Hugo's default feed, plus a stylesheet and XHTML links so that it is readable in a browser.
+       Feed readers ignore the h: elements. The browser's own XML viewer is blocked by our CSP. */ -}}
+{{- $pages := .RegularPages -}}
+{{- if .IsHome }}{{ $pages = site.RegularPages }}{{ end -}}
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+{{ with resources.Get "css/feed.css" | fingerprint }}{{ printf "<?xml-stylesheet type=\"text/css\" href=\"%s\"?>" .RelPermalink | safeHTML }}{{ end }}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:h="http://www.w3.org/1999/xhtml">
+  <channel>
+    <title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} on {{ site.Title }}{{ end }}</title>
+    <link>{{ .Permalink }}</link>
+    <description>Recent content {{ if not .IsHome }}in {{ .Title }} {{ end }}on {{ site.Title }}</description>
+    <generator>Hugo</generator>
+    <language>{{ site.Language.Locale | default "en" }}</language>
+    {{- with $pages.ByLastmod.Reverse }}
+    <lastBuildDate>{{ (index . 0).Lastmod.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</lastBuildDate>
+    {{- end }}
+    {{- with .OutputFormats.Get "RSS" }}
+    {{ printf "<atom:link href=%q rel=\"self\" type=%q/>" .Permalink .MediaType | safeHTML }}
+    <h:p>This is an RSS feed. To get new posts, copy this address into a feed reader: <h:strong>{{ .Permalink }}</h:strong></h:p>
+    {{- end }}
+    <h:p><h:a href="{{ "/" | relURL }}">Back to the blog</h:a></h:p>
+    {{- range $pages }}
+    <item>
+      <title>{{ .Title }}</title>
+      <link>{{ .Permalink }}</link>
+      <pubDate>{{ .PublishDate.Format "Mon, 02 Jan 2006 15:04:05 -0700" | safeHTML }}</pubDate>
+      <guid>{{ .Permalink }}</guid>
+      <description>{{ .Summary | transform.XMLEscape | safeHTML }}</description>
+      <h:a href="{{ .RelPermalink }}">Read it on the blog</h:a>
+    </item>
+    {{- end }}
+  </channel>
+</rss>

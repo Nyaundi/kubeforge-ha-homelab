@@ -51,7 +51,9 @@
     }
    },
    "fieldConfig": {
-    "defaults": {},
+    "defaults": {
+     "decimals": 0
+    },
     "overrides": []
    }
   },
@@ -61,8 +63,8 @@
    "description": "",
    "type": "stat",
    "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
+    "type": "loki",
+    "uid": "loki"
    },
    "gridPos": {
     "x": 4,
@@ -73,14 +75,13 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(increase(farecheck_events_total{event=\"otp_verify\",outcome=~\"ok\"}[$__range]))",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | event=\"otp_verify\" | outcome=~\"ok\" [$__range])) or vector(0)",
      "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
+      "type": "loki",
+      "uid": "loki"
      },
      "legendFormat": "",
-     "instant": true,
-     "range": false
+     "queryType": "instant"
     }
    ],
    "options": {
@@ -94,7 +95,9 @@
     }
    },
    "fieldConfig": {
-    "defaults": {},
+    "defaults": {
+     "decimals": 0
+    },
     "overrides": []
    }
   },
@@ -104,8 +107,8 @@
    "description": "",
    "type": "stat",
    "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
+    "type": "loki",
+    "uid": "loki"
    },
    "gridPos": {
     "x": 8,
@@ -116,14 +119,13 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(increase(farecheck_events_total{event=\"lookup\",outcome=~\"no_flag|flagged|under_review\"}[$__range]))",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | event=\"lookup\" | outcome=~\"no_flag|flagged|under_review\" [$__range])) or vector(0)",
      "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
+      "type": "loki",
+      "uid": "loki"
      },
      "legendFormat": "",
-     "instant": true,
-     "range": false
+     "queryType": "instant"
     }
    ],
    "options": {
@@ -137,7 +139,9 @@
     }
    },
    "fieldConfig": {
-    "defaults": {},
+    "defaults": {
+     "decimals": 0
+    },
     "overrides": []
    }
   },
@@ -147,8 +151,8 @@
    "description": "",
    "type": "stat",
    "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
+    "type": "loki",
+    "uid": "loki"
    },
    "gridPos": {
     "x": 12,
@@ -159,14 +163,13 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(increase(farecheck_events_total{event=\"lookup\",outcome=~\"flagged\"}[$__range]))",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | event=\"lookup\" | outcome=~\"flagged\" [$__range])) or vector(0)",
      "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
+      "type": "loki",
+      "uid": "loki"
      },
      "legendFormat": "",
-     "instant": true,
-     "range": false
+     "queryType": "instant"
     }
    ],
    "options": {
@@ -180,7 +183,9 @@
     }
    },
    "fieldConfig": {
-    "defaults": {},
+    "defaults": {
+     "decimals": 0
+    },
     "overrides": []
    }
   },
@@ -190,8 +195,8 @@
    "description": "",
    "type": "stat",
    "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
+    "type": "loki",
+    "uid": "loki"
    },
    "gridPos": {
     "x": 16,
@@ -202,14 +207,13 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(increase(farecheck_events_total{event=\"report\",outcome=~\"ok\"}[$__range]))",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | event=\"report\" | outcome=~\"ok\" [$__range])) or vector(0)",
      "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
+      "type": "loki",
+      "uid": "loki"
      },
      "legendFormat": "",
-     "instant": true,
-     "range": false
+     "queryType": "instant"
     }
    ],
    "options": {
@@ -223,7 +227,9 @@
     }
    },
    "fieldConfig": {
-    "defaults": {},
+    "defaults": {
+     "decimals": 0
+    },
     "overrides": []
    }
   },
@@ -233,8 +239,8 @@
    "description": "",
    "type": "stat",
    "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
+    "type": "loki",
+    "uid": "loki"
    },
    "gridPos": {
     "x": 20,
@@ -245,14 +251,13 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(increase(farecheck_events_total{event=\"dispute\",outcome=~\"ok\"}[$__range]))",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | event=\"dispute\" | outcome=~\"ok\" [$__range])) or vector(0)",
      "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
+      "type": "loki",
+      "uid": "loki"
      },
      "legendFormat": "",
-     "instant": true,
-     "range": false
+     "queryType": "instant"
     }
    ],
    "options": {
@@ -266,18 +271,20 @@
     }
    },
    "fieldConfig": {
-    "defaults": {},
+    "defaults": {
+     "decimals": 0
+    },
     "overrides": []
    }
   },
   {
    "id": 7,
    "title": "Funnel: views \u2192 verify \u2192 lookup \u2192 report",
-   "description": "Hourly counts of each step.",
+   "description": "Hourly counts of each step, from the app's logs.",
    "type": "timeseries",
    "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
+    "type": "loki",
+    "uid": "loki"
    },
    "gridPos": {
     "x": 0,
@@ -288,14 +295,43 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (event) (increase(farecheck_events_total{event=~\"otp_request|otp_verify|lookup|report\",outcome!~\"bad_.*|no_session|rate_limited|error\"}[1h]))",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | event=\"otp_request\" | outcome=~\"ok|no_flag|flagged|under_review\" [1h])) or vector(0)",
      "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
+      "type": "loki",
+      "uid": "loki"
      },
-     "legendFormat": "{{event}}",
-     "instant": false,
-     "range": true
+     "legendFormat": "otp_request",
+     "queryType": "range"
+    },
+    {
+     "refId": "B",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | event=\"otp_verify\" | outcome=~\"ok|no_flag|flagged|under_review\" [1h])) or vector(0)",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "legendFormat": "otp_verify",
+     "queryType": "range"
+    },
+    {
+     "refId": "C",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | event=\"lookup\" | outcome=~\"ok|no_flag|flagged|under_review\" [1h])) or vector(0)",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "legendFormat": "lookup",
+     "queryType": "range"
+    },
+    {
+     "refId": "D",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | event=\"report\" | outcome=~\"ok|no_flag|flagged|under_review\" [1h])) or vector(0)",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "legendFormat": "report",
+     "queryType": "range"
     }
    ],
    "options": {},
@@ -310,8 +346,8 @@
    "description": "Spikes in duplicate codes, self-reports or rate limits suggest someone gaming reports.",
    "type": "timeseries",
    "datasource": {
-    "type": "prometheus",
-    "uid": "prometheus"
+    "type": "loki",
+    "uid": "loki"
    },
    "gridPos": {
     "x": 12,
@@ -322,14 +358,23 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (event, outcome) (increase(farecheck_events_total{outcome=~\"bad_.*|duplicate_code|already_reported|self_report|rate_limited|not_owner|no_session\"}[1h]))",
+     "expr": "sum(count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | outcome=~\"bad_.*|duplicate_code|already_reported|self_report|rate_limited|not_owner|no_session\" [1h])) or vector(0)",
      "datasource": {
-      "type": "prometheus",
-      "uid": "prometheus"
+      "type": "loki",
+      "uid": "loki"
+     },
+     "legendFormat": "all rejected",
+     "queryType": "range"
+    },
+    {
+     "refId": "B",
+     "expr": "sum by (event, outcome) (count_over_time({namespace=\"fare-check\", container=\"fare-check\"} | json | msg=\"event\" | outcome=~\"bad_.*|duplicate_code|already_reported|self_report|rate_limited|not_owner|no_session\" [1h]))",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
      },
      "legendFormat": "{{event}} {{outcome}}",
-     "instant": false,
-     "range": true
+     "queryType": "range"
     }
    ],
    "options": {},
@@ -478,6 +523,7 @@
       "type": "loki",
       "uid": "loki"
      },
+     "legendFormat": "",
      "queryType": "range"
     }
    ],

@@ -1,4 +1,9 @@
 - Infrastructure:
+    - Fleet:
+        href: http://fleet.lab.njsafaris.com
+        description: "What breaks if a node dies"
+        icon: mdi-power-plug-off
+        siteMonitor: http://fleet.fleet.svc/healthz
     - Grafana:
         href: http://grafana.lab.njsafaris.com
         description: "Metrics and logs"

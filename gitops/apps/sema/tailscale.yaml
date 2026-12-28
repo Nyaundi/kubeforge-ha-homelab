@@ -1,0 +1,37 @@
+# What the Tailscale container needs. It keeps the node identity and the TLS certificate in the
+# Secret `tailscale-state`, so Sema is still the same shared device after moving to another node.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: sema-serve }
+data:
+  # HTTPS on 443 only. ${TS_CERT_DOMAIN} becomes the device's ts.net name.
+  # 127.0.0.2, never 127.0.0.1: Tailscale forwards its own ports to 127.0.0.1, so a guest could
+  # go around Serve and choose who to sign in as (ADR 0024).
+  serve.json: |
+    {
+      "TCP": { "443": { "HTTPS": true } },
+      "Web": {
+        "${TS_CERT_DOMAIN}:443": {
+          "Handlers": { "/": { "Proxy": "http://127.0.0.2:8080" } }
+        }
+      }
+    }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: sema }
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: tailscale-state }
+rules:
+  - { apiGroups: [""], resources: [secrets], verbs: [create] }
+  - { apiGroups: [""], resources: [secrets], resourceNames: [tailscale-state], verbs: [get, update, patch] }
+  - { apiGroups: [""], resources: [events], verbs: [create, patch, get] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: tailscale-state }
+subjects: [{ kind: ServiceAccount, name: sema }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: tailscale-state }

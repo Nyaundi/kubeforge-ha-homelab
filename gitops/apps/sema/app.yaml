@@ -1,0 +1,80 @@
+# Sema: private chat, reached only through Tailscale (ADR 0024). No Service and no Ingress on purpose:
+# the login comes from a header that only the Tailscale container in this pod may set.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: sema, labels: { app.kubernetes.io/name: sema } }
+spec:
+  replicas: 1                     # one Tailscale identity, so one pod
+  revisionHistoryLimit: 3
+  # Not Recreate: that waits for the old pod to end, and a pod on a dead node never does.
+  strategy: { type: RollingUpdate, rollingUpdate: { maxSurge: 0, maxUnavailable: 1 } }
+  selector: { matchLabels: { app.kubernetes.io/name: sema } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: sema } }
+    spec:
+      serviceAccountName: sema
+      automountServiceAccountToken: false   # only the tailscale container gets a token, below
+      # Move after 60 s on a dead node, not the default 300 s. Safe: the pod stores nothing itself.
+      tolerations:
+        - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 60 }
+        - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 60 }
+      securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: sema
+          image: ghcr.io/nyaundi/sema   # tag set in kustomization.yaml
+          ports: [{ name: health, containerPort: 9090 }]
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: sema-db-app, key: uri } }   # written by CNPG
+            - name: SEMA_USERS                                               # email addresses: sealed
+              valueFrom: { secretKeyRef: { name: sema, key: SEMA_USERS } }
+            - { name: SEMA_ADDR, value: "127.0.0.2:8080" }
+            - { name: SEMA_HEALTH_ADDR, value: ":9090" }
+          securityContext: { runAsUser: 65532, runAsGroup: 65532, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 128Mi }
+          readinessProbe: { httpGet: { path: /readyz, port: health }, periodSeconds: 10, timeoutSeconds: 3 }
+          livenessProbe: { httpGet: { path: /healthz, port: health }, periodSeconds: 20 }
+          # Starting can take 3 minutes: after a power cut the app waits for its database.
+          startupProbe: { httpGet: { path: /healthz, port: health }, periodSeconds: 5, failureThreshold: 48 }
+        - name: tailscale
+          image: tailscale/tailscale:v1.106.6
+          ports: [{ name: ts-health, containerPort: 9002 }]
+          env:
+            - { name: TS_USERSPACE, value: "true" }
+            - { name: TS_KUBE_SECRET, value: tailscale-state }
+            - { name: TS_HOSTNAME, value: sema }
+            - { name: TS_AUTH_ONCE, value: "true" }
+            - { name: TS_SERVE_CONFIG, value: /etc/sema-serve/serve.json }
+            - { name: TS_ENABLE_HEALTH_CHECK, value: "true" }
+            - { name: TS_LOCAL_ADDR_PORT, value: "[::]:9002" }   # needs an IP: ":9002" stops it from starting
+            - name: TS_AUTHKEY                                   # used once, at first login
+              valueFrom: { secretKeyRef: { name: sema, key: TS_AUTHKEY, optional: true } }
+          securityContext: { runAsUser: 1000, runAsGroup: 1000, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          readinessProbe: { httpGet: { path: /healthz, port: ts-health }, periodSeconds: 10 }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: serve, mountPath: /etc/sema-serve, readOnly: true }
+            - { name: token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
+        - { name: serve, configMap: { name: sema-serve } }
+        - name: token
+          projected:
+            sources:
+              - serviceAccountToken: { path: token, expirationSeconds: 3600 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+              - downwardAPI: { items: [{ path: namespace, fieldRef: { fieldPath: metadata.namespace } }] }
+---
+# Nothing in the cluster may connect to this pod. Tailscale only opens outgoing connections,
+# and health checks come from the pod's own node, which is always allowed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: sema-no-ingress }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: sema } }
+  policyTypes: [Ingress]

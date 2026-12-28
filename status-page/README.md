@@ -21,8 +21,12 @@ The Worker runs outside the house, so it is the monitor that can still alert dur
   - `/readyz` down
   - no ready DB replica
   - half or more of the nodes down
+  - any single node down. This is a warning (🟠) that names the machine. It goes to Telegram only and doesn't page incident.io
   - error rate 10% or more
   - no telemetry pushed for 4 min or more
+- **How fast:** a stopped node shows as not ready after about a minute, so its alert arrives 4 to 5 minutes after the stop. A node that is back sooner sends nothing.
+- **Node names** come from `nodes_missing` in the push. They appear in Telegram only, never on the public page or in its JSON.
+- **Limits:** the alerts read D1, so if its daily quota runs out they go quiet. If the missing node was running Prometheus, the "no telemetry" alert comes first.
 - **Setup:** `wrangler secret put TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
 - **Test:** `curl -X POST https://status.farecheck.co.ke/api/alert-test -H "authorization: Bearer $(cat ~/.config/kubeforge/status-admin-token)"`
 
@@ -45,6 +49,9 @@ curl -X POST https://status.farecheck.co.ke/api/incidents \
   -d '{"title":"Lookups slow","impact":"degraded","status":"investigating","body":"Looking into it."}'
 # update/resolve: {"id":1,"status":"resolved","body":"Fixed."}
 ```
+
+## Tests
+`node --test status-page/alerts.test.mjs` runs the real Worker against SQLite with a fake clock, website and Telegram. It needs Node 22.13 or later and nothing else. CI runs it on every PR.
 
 ## Local
 `npx wrangler d1 execute farecheck-status --local --file schema.sql && npx wrangler dev --local --test-scheduled`. The tokens go in `.dev.vars`, which is git-ignored.

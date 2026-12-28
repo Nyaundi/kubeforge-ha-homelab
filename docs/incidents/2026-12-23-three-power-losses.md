@@ -93,6 +93,6 @@ In a temporary namespace, two CronJobs ran a pod that ignores its stop signal, w
 | 3 | Set k3s-1's firmware to power on when AC returns, then test by unplugging it | Recover | Open, P0 |
 | 4 | UPS for the router and nodes | Mitigate | Open since 21 Dec, now P0 |
 | 5 | Find out why the power dropped (tokens, grid, breaker or socket) | Prevent | Open |
-| 6 | Alert on a single missing node. Today only half or more counts | Detect | Open |
+| 6 | Alert on a single missing node. Today only half or more counts | Detect | Built with the [28 December review](2026-12-28-k3s-1-stops.md); needs a Worker deploy |
 | 7 | Replace k3s-1's battery | Mitigate | Open since 21 Dec |
 | 8 | Off-site backups | Recover | Open since 21 Dec |

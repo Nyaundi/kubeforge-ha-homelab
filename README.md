@@ -20,6 +20,8 @@ Supporting kit (switch deferred, [ADR 0005](docs/decisions/0005-hardware-purchas
 
 ## Architecture
 
+**[The cluster in 3D](https://blog.njsafaris.com/3d/)**: build it in 17 steps from bare Ubuntu, follow a request, or switch a machine off. Its data is one file, [`blog/assets/3d/model.yaml`](blog/assets/3d/model.yaml).
+
 Diagrams of the network, cluster, remote access, build order and failure modes: [docs/architecture.md](docs/architecture.md).
 
 Node names say `k3s-*` for history; the cluster runs **kubeadm**, not k3s ([ADR 0010](docs/decisions/0010-kubeadm-over-k3s.md)).

@@ -1,5 +1,7 @@
 # Architecture
 
+For an interactive version, open [the cluster in 3D](https://blog.njsafaris.com/3d/).
+
 Diagrams are Mermaid, so GitHub renders them. Target design: kubeadm, 3 stacked-etcd control planes, kube-vip VIP. Build state is in the README.
 
 ## 1. Physical and network layout

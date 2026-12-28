@@ -6,7 +6,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,-app
 a{color:var(--accent)}
 .site-header{display:flex;flex-wrap:wrap;gap:.75rem;justify-content:space-between;align-items:baseline;padding-top:1.5rem;padding-bottom:1rem;border-bottom:1px solid var(--rule)}
 .brand{font-weight:700;text-decoration:none;color:var(--fg)}
-nav a{margin-left:1rem;text-decoration:none}nav a:first-child{margin-left:0}
+nav{display:flex;flex-wrap:wrap;gap:.25rem 1rem}nav a{text-decoration:none}
 .intro h1{margin-bottom:.25rem}.intro p{color:var(--muted);margin-top:0}
 .section-title{font-size:1rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .posts{list-style:none;padding:0}.posts li{padding:.75rem 0;border-bottom:1px solid var(--rule)}
@@ -24,7 +24,7 @@ blockquote{margin:0;padding-left:1rem;border-left:3px solid var(--accent);color:
 article img { display: block; max-width: 100%; height: auto; margin: 1.5rem 0; border-radius: 8px; }
 article table { display: block; max-width: 100%; overflow-x: auto; }
 
-.social a{margin-right:.9rem;white-space:nowrap}
+.social{display:inline-flex;flex-wrap:wrap}.social a{margin-right:.9rem;white-space:nowrap}
 .author-box{margin-top:2.5rem;padding:1rem 1.25rem;border:1px solid var(--rule);border-radius:8px}
 .author-box p{margin:.3rem 0}
 

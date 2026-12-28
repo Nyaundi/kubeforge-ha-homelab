@@ -1,0 +1,77 @@
+# Fleet: the three nodes on one page, and what breaks if one loses power (ADR 0025).
+# Read-only. It asks Prometheus a fixed list of questions and has no Kubernetes credentials.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: fleet, labels: { app: fleet } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: fleet } }
+  template:
+    metadata: { labels: { app: fleet } }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: fleet } }
+      containers:
+        - name: fleet
+          image: docker.io/library/python:3.14.11-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+          command: [python3, -I, /app/server.py]
+          ports: [{ name: http, containerPort: 8080 }]
+          env: [{ name: PYTHONDONTWRITEBYTECODE, value: "1" }]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          # Neither probe asks Prometheus: the page must load, and say readings stopped, when it is down.
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 30, failureThreshold: 5 }
+          volumeMounts: [{ name: web, mountPath: /app, readOnly: true }]
+      volumes: [{ name: web, configMap: { name: fleet-web } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: fleet }
+spec:
+  selector: { app: fleet }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: fleet }
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: fleet.lab.njsafaris.com
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: fleet, port: { name: http } } } }]
+---
+# In: Traefik and Homepage's status check. Out: DNS and Prometheus, nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: fleet }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: traefik } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: homepage } }
+      ports: [{ port: http }]
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: prometheus } }
+      ports: [{ port: 9090 }]

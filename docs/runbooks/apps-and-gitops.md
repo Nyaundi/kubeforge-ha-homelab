@@ -7,6 +7,7 @@ Argo CD deploys everything under [`gitops/`](../../gitops) from `main` (ADR 0014
 | App | URL | Login |
 |---|---|---|
 | Homepage | http://home.lab.njsafaris.com | none |
+| Fleet | http://fleet.lab.njsafaris.com | none: read-only, see [ADR 0025](../decisions/0025-fleet-dashboard.md) |
 | Linkding | http://linkding.lab.njsafaris.com | `LINKDING_*` in `~/.config/kubeforge/app-credentials.env` |
 | Miniflux | http://miniflux.lab.njsafaris.com | `MINIFLUX_*` in the same file |
 | Wallabag | http://wallabag.lab.njsafaris.com | `wallabag` / `wallabag`: **change it on first login**, see [Wallabag runbook](wallabag.md) |

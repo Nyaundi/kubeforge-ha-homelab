@@ -1,0 +1,59 @@
+{{- /* A full page of its own: the only page on this site that runs a script (see nginx.conf). */ -}}
+{{- $model := (resources.Get "3d/model.yaml") | transform.Unmarshal -}}
+{{- /* Fail the build if a link, request or part points at something that doesn't exist. */ -}}
+{{- $ids := slice "node" -}}{{- $at := slice -}}{{- $nodes := slice -}}{{- $layers := slice -}}
+{{- range $model.nodes }}{{ $nodes = $nodes | append .id }}{{ end -}}
+{{- range $model.layers }}{{ $layers = $layers | append .id }}{{ end -}}
+{{- range $model.places }}{{ $ids = $ids | append .id }}{{ $at = $at | append .id }}{{ end -}}
+{{- range $p := $model.parts -}}
+  {{- $ids = $ids | append $p.id -}}
+  {{- if not (in $layers $p.layer) }}{{ errorf "3d/model.yaml: part %s has unknown layer %s" $p.id $p.layer }}{{ end -}}
+  {{- range $p.on }}{{ $at = $at | append (printf "%s@%s" $p.id .) }}{{ if not (in $nodes .) }}{{ errorf "3d/model.yaml: part %s is on unknown node %s" $p.id . }}{{ end }}{{ end -}}
+{{- end -}}
+{{- range $l := $model.links }}{{ range slice $l.from $l.to }}{{ if not (in $ids .) }}{{ errorf "3d/model.yaml: link %s to %s: no part called %s" $l.from $l.to . }}{{ end }}{{ end }}{{ end -}}
+{{- range $f := $model.flows }}{{ range $f.hops }}{{ if not (in $at .at) }}{{ errorf "3d/model.yaml: request %s stops at unknown %s" $f.id .at }}{{ end }}{{ end }}{{ end -}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ .Title }} · {{ site.Title }}</title>
+  {{ partial "seo.html" . }}
+  {{ with resources.Get "3d/style.css" | minify | fingerprint }}<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">{{ end }}
+  {{ with resources.Get "3d/main.js" | js.Build (dict "format" "esm" "target" "es2022" "minify" true "params" (dict "model" $model)) | fingerprint }}<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>{{ end }}
+</head>
+<body>
+  <header class="top">
+    <h1>{{ .Title }}</h1>
+    <nav class="modes" aria-label="View">
+      <button type="button" data-mode="build" aria-pressed="true">Build it</button>
+      <button type="button" data-mode="explore" aria-pressed="false">Explore</button>
+      <button type="button" data-mode="request" aria-pressed="false">Requests</button>
+      <button type="button" data-mode="power" aria-pressed="false">Power cut</button>
+    </nav>
+    <a class="back" href="{{ "/" | relURL }}">Blog</a>
+  </header>
+  <section class="panel" aria-label="Explanation">
+    <div class="scroll" id="body">
+      <noscript>
+        <h2>From bare Ubuntu to a full cluster</h2>
+        <p>The 3D model needs JavaScript. Here is every step in words.</p>
+        <ol>{{ range $model.steps }}<li><strong>{{ .title }}.</strong> {{ delimit .text " " }}</li>{{ end }}</ol>
+      </noscript>
+    </div>
+    <div class="bar" id="bar" hidden></div>
+  </section>
+  <main class="stage">
+    <canvas id="scene" role="img" aria-label="3D model of the three machines, with one floor for each layer of software. Everything shown is also listed in the panel."></canvas>
+    <div class="labels" id="labels" aria-hidden="true"></div>
+    <p class="msg" id="msg">Loading the model</p>
+    <div class="view" id="view">
+      <button type="button" data-view="left" aria-label="Turn left">↺</button>
+      <button type="button" data-view="right" aria-label="Turn right">↻</button>
+      <button type="button" data-view="in" aria-label="Zoom in">+</button>
+      <button type="button" data-view="out" aria-label="Zoom out">−</button>
+      <button type="button" data-view="reset">Reset</button>
+    </div>
+  </main>
+</body>
+</html>

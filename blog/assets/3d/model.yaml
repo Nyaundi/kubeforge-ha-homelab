@@ -1,0 +1,882 @@
+# The one source of truth for blog.njsafaris.com/3d/.
+# The 3D scene, the explanations and the no-JavaScript text are all built from this file.
+# Pod placement is a snapshot (see `snapshot`). Pods move; update it when it matters.
+# Keys stay lower case: Hugo hands this to the script as parameters.
+#
+# parts.down says what happens to a part when its node loses power:
+#   agent   one copy per node, by design. The other nodes keep theirs.
+#   copies  another copy on another node keeps working.
+#   db      two PostgreSQL copies. The first node listed holds the primary. The surviving
+#           copy serves, or is promoted.
+#   moves   one copy. Kubernetes starts it on another node after about 5 minutes.
+#   pinned  tied to one node. It waits for that node.
+# parts.avoid lists nodes the part is not allowed on.
+snapshot: "28 December 2026"
+repo: "https://github.com/Nyaundi/kubeforge-ha-homelab/blob/main/"
+joinstep: 7
+
+nodes:
+  - {id: k3s-1, ip: "192.168.1.11", name: "HP EliteBook 840 G5", spec: "Laptop, i7-8650U, 16 GB RAM", shape: laptop}
+  - {id: k3s-2, ip: "192.168.1.12", name: "Lenovo M720q Tiny", spec: "Mini PC, i5-8500T, 16 GB RAM", shape: minipc}
+  - {id: k3s-3, ip: "192.168.1.13", name: "Lenovo M720q Tiny", spec: "Mini PC, 8th gen i5, 8 GB RAM", shape: minipc}
+
+layers:
+  - {id: machine,  name: "Machines", step: 1}
+  - {id: os,       name: "Ubuntu", step: 2}
+  - {id: runtime,  name: "Container runtime", step: 3}
+  - {id: control,  name: "Control plane", step: 5}
+  - {id: network,  name: "Networking", step: 6}
+  - {id: storage,  name: "Storage and databases", step: 12}
+  - {id: platform, name: "Platform tools", step: 9}
+  - {id: apps,     name: "Apps", step: 8}
+
+# Things outside the three nodes. pos is x, y, z in the scene.
+places:
+  - id: router
+    name: "Home router"
+    shape: router
+    pos: [0, 0, 11]
+    step: 1
+    what: "The internet provider's box. It gives each machine a fixed address and connects them by cable. Nothing from the internet is allowed in through it."
+    doc: docs/decisions/0005-hardware-purchase-and-network.md
+  - id: mac
+    name: "MacBook"
+    shape: laptop
+    pos: [-9, 0, 12]
+    step: 1
+    what: "The workstation. It runs Ansible, kubectl and Git. It is never part of the cluster, because it sleeps and leaves the house."
+    doc: docs/decisions/0003-mac-as-workstation-only.md
+  - id: devices
+    name: "Phones and TV"
+    shape: phone
+    pos: [9, 0, 12]
+    step: 11
+    what: "Anything on the home network. These reach the private apps through one address, 192.168.1.40."
+    doc: docs/decisions/0016-private-app-access.md
+  - id: vip
+    name: "API address 192.168.1.10"
+    shape: ring
+    pos: [0, 6.5, 6]
+    step: 5
+    what: "A virtual IP. No machine owns it for good: kube-vip puts it on one healthy node at a time. kubectl and every kubelet use this address, so losing one node doesn't lose the API."
+    try: "kubectl config view --minify | grep server"
+    doc: docs/runbooks/ha-control-plane.md
+  - id: lbip
+    name: "App address 192.168.1.40"
+    shape: ring
+    pos: [0, 9.6, 6]
+    step: 11
+    what: "The address for every private app. MetalLB answers for it from one node and moves it if that node dies. Behind it sits Traefik."
+    try: "kubectl get svc -n traefik"
+    doc: docs/decisions/0016-private-app-access.md
+  - id: visitor
+    name: "Visitors"
+    shape: person
+    pos: [31, 0, 9]
+    step: 8
+    what: "Anyone on the internet opening the blog, the homepage or FareCheck."
+  - id: cloudflare
+    name: "Cloudflare edge"
+    shape: cloud
+    pos: [23.5, 10.5, 4]
+    step: 8
+    what: "The public front door. It ends HTTPS, filters bad traffic and passes requests down tunnels that the cluster opened from the inside."
+    doc: docs/decisions/0008-public-access-cloudflare-tunnel.md
+  - id: github
+    name: "GitHub"
+    shape: box
+    pos: [23.5, 18, 0]
+    step: 10
+    what: "Holds the repository that describes the whole cluster, runs the checks on each pull request and builds the blog image."
+    doc: docs/ci.md
+  - id: tailnet
+    name: "Tailscale"
+    shape: cloud
+    pos: [23.5, 4, 9]
+    step: 16
+    what: "A private network between your own devices. It carries traffic to two addresses only: the API and the private apps."
+    doc: docs/runbooks/tailscale-policy.hujson
+  - id: statuspage
+    name: "Status page"
+    shape: box
+    pos: [31, 14, 0]
+    step: 17
+    what: "A small program on Cloudflare, outside the house. Every minute it checks FareCheck and listens for a report from the cluster. When the power goes, it is the part that still works."
+    doc: status-page/README.md
+  - id: telegram
+    name: "Telegram alert"
+    shape: phone
+    pos: [31, 6.5, 3]
+    step: 17
+    what: "Where the alert lands. The status page sends one after three bad minutes in a row."
+    doc: status-page/README.md
+
+parts:
+  # --- Ubuntu
+  - id: ubuntu
+    name: "Ubuntu 26.04"
+    layer: os
+    shape: slab
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 2
+    down: agent
+    what: "The operating system. Kubernetes needs a few things from it: no swap, two kernel modules, IP forwarding on, and an address that never changes."
+    try: "lsmod | grep br_netfilter && sysctl net.ipv4.ip_forward"
+    doc: docs/ubuntu-install.md
+  # --- Runtime
+  - id: containerd
+    name: "containerd"
+    layer: runtime
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 3
+    down: agent
+    what: "Pulls images and runs the containers. Every pod you see above is containers that it started, because the kubelet asked."
+    try: "sudo crictl ps"
+    doc: docs/build-log.md
+  - id: kubelet
+    name: "kubelet"
+    layer: runtime
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 4
+    down: agent
+    what: "The agent on each machine, and the only Kubernetes piece here that isn't a container. It asks the API which pods belong on its node, tells containerd to run them and reports back."
+    try: "systemctl status kubelet"
+    doc: ansible/playbooks/10-node-prep.yml
+  # --- Control plane
+  - id: etcd
+    name: "etcd"
+    layer: control
+    shape: cylinder
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 5
+    cluster: true
+    down: agent
+    what: "The cluster's memory. Every object you create is stored here. Each write needs a majority, 2 of the 3 copies, so one machine can die and two can't."
+    try: "kubectl get pods -n kube-system -l component=etcd -o wide"
+    doc: docs/decisions/0002-three-control-plane-nodes.md
+  - id: apiserver
+    name: "kube-apiserver"
+    layer: control
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 5
+    cluster: true
+    down: agent
+    what: "The front desk. Everything talks to it, and it is the only component that reads or writes etcd."
+    try: "kubectl get --raw='/readyz?verbose'"
+    doc: docs/decisions/0010-kubeadm-over-k3s.md
+  - id: scheduler
+    name: "kube-scheduler"
+    layer: control
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 5
+    cluster: true
+    down: agent
+    what: "Picks a node for each new pod. Three run and one leads. It only writes down the choice; the kubelet on that node does the work."
+    try: "kubectl get lease -n kube-system kube-scheduler"
+    doc: docs/decisions/0010-kubeadm-over-k3s.md
+  - id: controller
+    name: "controller-manager"
+    layer: control
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 5
+    cluster: true
+    down: agent
+    what: "Compares what you asked for with what exists, and fixes the difference. If a Deployment wants two pods and one is gone, this creates another. Three run and one leads."
+    try: "kubectl get lease -n kube-system kube-controller-manager"
+    doc: docs/decisions/0010-kubeadm-over-k3s.md
+  - id: kubevip
+    name: "kube-vip"
+    layer: control
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 5
+    cluster: true
+    down: agent
+    what: "Holds the API address 192.168.1.10. The three copies compete for one lease; the winner answers for the address. If it dies, another takes over."
+    try: "kubectl get lease -n kube-system plndr-cp-lock"
+    doc: docs/runbooks/ha-control-plane.md
+  # --- Networking
+  - id: flannel
+    name: "Flannel"
+    layer: network
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 6
+    cluster: true
+    down: agent
+    what: "The pod network. Each node gets a slice of 10.244.0.0/16, and Flannel wraps traffic between nodes so any pod can reach any other pod by IP."
+    try: "kubectl get pods -n kube-flannel -o wide"
+    doc: docs/architecture.md
+  - id: kubeproxy
+    name: "kube-proxy"
+    layer: network
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 6
+    cluster: true
+    down: agent
+    what: "Makes Services work. A Service has one steady IP; kube-proxy writes the rules on each node that send that IP to a real pod."
+    try: "kubectl get endpointslices -n blog"
+    doc: docs/architecture.md
+  - id: coredns
+    name: "CoreDNS"
+    layer: network
+    on: [k3s-2, k3s-3]
+    step: 7
+    down: copies
+    what: "Turns names like blog.blog.svc.cluster.local into Service IPs. Once, both copies sat on k3s-1, and rebooting that one laptop took the blog down for four minutes."
+    try: "kubectl get pods -n kube-system -l k8s-app=kube-dns -o wide"
+    doc: docs/build-log.md
+  - id: cloudflared
+    name: "cloudflared"
+    layer: network
+    on: [k3s-2, k3s-3]
+    step: 8
+    down: copies
+    what: "Opens the tunnel from inside the house out to Cloudflare. That is why the router needs no open ports."
+    try: "kubectl get pods -n cloudflared -o wide"
+    doc: docs/runbooks/blog-and-cloudflare-tunnel.md
+  - id: metallb
+    name: "MetalLB"
+    layer: network
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 11
+    down: agent
+    what: "Hands out home network addresses, 192.168.1.40 to .49, to Services that ask for one. In a cloud the provider does this job."
+    try: "kubectl get svc -A | grep LoadBalancer"
+    doc: docs/decisions/0016-private-app-access.md
+  - id: traefik
+    name: "Traefik"
+    layer: network
+    on: [k3s-2, k3s-3]
+    step: 13
+    down: copies
+    what: "The private front door. All the apps share one address, so Traefik reads the name in each request and sends it to the right one."
+    try: "kubectl get ingress -A"
+    doc: docs/decisions/0016-private-app-access.md
+  - id: kuberouter
+    name: "kube-router"
+    layer: network
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 13
+    down: agent
+    what: "The firewall between pods. Flannel ignores NetworkPolicy, so before this was added the policies in Git did nothing. It runs in firewall-only mode and leaves routing to Flannel."
+    try: "kubectl get networkpolicy -A"
+    doc: docs/runbooks/networkpolicy.md
+  - id: fctunnel
+    name: "FareCheck tunnel"
+    layer: network
+    on: [k3s-2, k3s-3]
+    step: 15
+    down: copies
+    what: "A second, separate tunnel. A mistake on the blog's tunnel can't take FareCheck down, and the other way round."
+    try: "kubectl get pods -n fare-check -o wide"
+    doc: docs/decisions/0017-fare-check-production-edge.md
+  - id: subnetrouter
+    name: "Tailscale router"
+    layer: network
+    on: [k3s-2]
+    step: 16
+    down: moves
+    what: "One pod that joins the private Tailscale network and offers two addresses to it: the API and the apps."
+    try: "kubectl get pods -n tailscale"
+    doc: docs/decisions/0016-private-app-access.md
+  # --- Storage and databases
+  - id: longhorn
+    name: "Longhorn"
+    layer: storage
+    shape: cylinder
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 12
+    down: agent
+    what: "Turns the three disks into shared storage. Normal volumes get two copies on two different nodes. That protects against a dead machine. It is not a backup."
+    try: "kubectl get volumes.longhorn.io -n longhorn-system"
+    doc: docs/decisions/0015-storage-longhorn.md
+  - id: cnpg
+    name: "CloudNativePG"
+    layer: storage
+    on: [k3s-2]
+    step: 13
+    down: moves
+    what: "An operator: a program that knows how to run PostgreSQL. You ask for a database with two copies; it creates them, keeps them in step and promotes the second if the first dies."
+    try: "kubectl get clusters.postgresql.cnpg.io -A"
+    doc: docs/decisions/0020-database-recovery-with-a-dead-node.md
+  - id: minifluxdb
+    name: "Miniflux database"
+    layer: storage
+    shape: cylinder
+    on: [k3s-3, k3s-1]
+    step: 14
+    down: db
+    what: "PostgreSQL with two copies on two nodes. The primary takes the writes and streams them to the standby."
+    try: "kubectl get cluster miniflux-db -n miniflux"
+    doc: docs/decisions/0015-storage-longhorn.md
+  - id: wallabagdb
+    name: "Wallabag database"
+    layer: storage
+    shape: cylinder
+    on: [k3s-3, k3s-1]
+    step: 14
+    down: db
+    what: "PostgreSQL with two copies on two nodes. Each copy has its own one-copy Longhorn volume, because PostgreSQL already does the copying."
+    try: "kubectl get cluster wallabag-db -n wallabag"
+    doc: docs/decisions/0015-storage-longhorn.md
+  - id: immichdb
+    name: "Immich database"
+    layer: storage
+    shape: cylinder
+    on: [k3s-2]
+    step: 14
+    down: moves
+    avoid: [k3s-3]
+    what: "One PostgreSQL pod with a vector search add-on, which Immich uses to find similar photos. Its volume has two Longhorn copies."
+    try: "kubectl get statefulset -n immich"
+    doc: docs/runbooks/home-apps.md
+  - id: sparkydb
+    name: "SparkyFitness database"
+    layer: storage
+    shape: cylinder
+    on: [k3s-2]
+    step: 14
+    down: moves
+    what: "One PostgreSQL pod for the health app, on a volume with two Longhorn copies."
+    try: "kubectl get statefulset -n sparkyfitness"
+    doc: docs/runbooks/home-apps.md
+  - id: farecheckdb
+    name: "FareCheck database"
+    layer: storage
+    shape: cylinder
+    on: [k3s-3, k3s-1]
+    step: 15
+    down: db
+    what: "PostgreSQL with two copies on two nodes, run by CloudNativePG."
+    try: "kubectl get cluster fare-check-db -n fare-check"
+    doc: docs/runbooks/fare-check.md
+  # --- Platform tools
+  - id: prometheus
+    name: "Prometheus"
+    layer: platform
+    on: [k3s-2]
+    step: 9
+    down: moves
+    what: "Collects numbers from every node and pod, such as CPU, memory and errors, and stores them over time."
+    try: "kubectl get pods -n monitoring"
+    doc: docs/runbooks/monitoring.md
+  - id: nodeexporter
+    name: "node-exporter"
+    layer: platform
+    on: [k3s-1, k3s-2, k3s-3]
+    step: 9
+    down: agent
+    what: "Publishes each machine's own numbers, such as CPU, memory and disk, for Prometheus to collect."
+    try: "kubectl get daemonset -n monitoring"
+    doc: docs/runbooks/monitoring.md
+  - id: loki
+    name: "Loki"
+    layer: platform
+    on: [k3s-2]
+    step: 9
+    down: moves
+    what: "Stores the logs. Prometheus tells you something is wrong; the logs in Loki tell you why."
+    try: "kubectl get pods -n monitoring loki-0"
+    doc: docs/runbooks/monitoring.md
+  - id: alloy
+    name: "Alloy"
+    layer: platform
+    on: [k3s-3]
+    step: 9
+    down: moves
+    what: "Reads logs from the pods and sends them to Loki."
+    try: "kubectl logs -n monitoring deploy/alloy --tail=5"
+    doc: docs/runbooks/monitoring.md
+  - id: grafana
+    name: "Grafana"
+    layer: platform
+    on: [k3s-3]
+    step: 9
+    down: moves
+    what: "The screens. It draws dashboards from Prometheus and Loki."
+    doc: docs/runbooks/monitoring.md
+  - id: argocd
+    name: "Argo CD"
+    layer: platform
+    on: [k3s-2]
+    step: 10
+    down: moves
+    what: "Reads the repository and makes the cluster match it. If someone changes a thing by hand, it changes it back."
+    try: "kubectl get applications -n argocd"
+    doc: docs/decisions/0014-gitops-argo-cd.md
+  - id: sealedsecrets
+    name: "Sealed Secrets"
+    layer: platform
+    on: [k3s-3]
+    step: 11
+    down: moves
+    what: "The repository is public, so passwords go in encrypted. Only this controller, inside the cluster, can open them."
+    try: "kubectl get sealedsecrets -A"
+    doc: docs/decisions/0007-secrets-management.md
+  - id: metricsserver
+    name: "metrics-server"
+    layer: platform
+    on: [k3s-3]
+    step: 13
+    down: moves
+    what: "Gives Kubernetes the current CPU and memory of each pod. It is what makes kubectl top work."
+    try: "kubectl top nodes"
+    doc: docs/runbooks/monitoring.md
+  - id: deviceplugin
+    name: "GPU plugin"
+    layer: platform
+    on: [k3s-2]
+    step: 13
+    down: pinned
+    what: "Offers the graphics chip in k3s-2 to pods, so Jellyfin can convert video without running as a privileged container."
+    try: "kubectl describe node k3s-2 | grep devic.es"
+    doc: docs/runbooks/home-apps.md
+  - id: statuspush
+    name: "Status report job"
+    layer: platform
+    on: [k3s-1]
+    step: 17
+    down: moves
+    what: "A CronJob that runs every minute. It reads Prometheus and sends a short health report out to the status page. If the reports stop, the status page raises the alarm."
+    try: "kubectl get cronjob -n fare-check"
+    doc: status-page/README.md
+  # --- Apps
+  - id: blog
+    name: "Blog"
+    layer: apps
+    on: [k3s-2, k3s-3]
+    step: 8
+    down: copies
+    what: "The site you're reading: static pages in a small nginx container. A policy lets only cloudflared reach it."
+    try: "kubectl get pods -n blog -o wide"
+    doc: docs/runbooks/blog-and-cloudflare-tunnel.md
+  - id: landing
+    name: "Homepage site"
+    layer: apps
+    on: [k3s-2, k3s-3]
+    step: 8
+    down: copies
+    what: "njsafaris.com. Built and served the same way as the blog."
+    try: "kubectl get pods -n landing -o wide"
+    doc: docs/runbooks/blog-and-cloudflare-tunnel.md
+  - id: miniflux
+    name: "Miniflux"
+    layer: apps
+    on: [k3s-2, k3s-3]
+    step: 14
+    down: copies
+    what: "Reads RSS feeds. It keeps nothing on disk: everything is in its database, so it can run two copies."
+    try: "kubectl get pods -n miniflux -o wide"
+    doc: docs/runbooks/apps-and-gitops.md
+  - id: wallabag
+    name: "Wallabag"
+    layer: apps
+    on: [k3s-3]
+    step: 14
+    down: moves
+    what: "Saves articles to read later."
+    doc: docs/runbooks/wallabag.md
+  - id: linkding
+    name: "Linkding"
+    layer: apps
+    on: [k3s-3]
+    step: 14
+    down: moves
+    what: "Bookmarks. Its data is a file on a Longhorn volume, so it runs one copy."
+    doc: docs/runbooks/apps-and-gitops.md
+  - id: immich
+    name: "Immich"
+    layer: apps
+    on: [k3s-2]
+    step: 14
+    down: moves
+    avoid: [k3s-3]
+    what: "Photo library and phone backup. The photos live on a 60 GB volume with two copies."
+    try: "kubectl get pods -n immich -o wide"
+    doc: docs/decisions/0009-photo-storage-and-nas.md
+  - id: immichml
+    name: "Immich ML"
+    layer: apps
+    on: [k3s-1]
+    step: 14
+    down: moves
+    avoid: [k3s-3]
+    what: "Recognises faces and objects, so you can search your photos in words."
+    doc: docs/runbooks/home-apps.md
+  - id: immichcache
+    name: "Immich queue"
+    layer: apps
+    on: [k3s-3]
+    step: 14
+    down: moves
+    what: "Valkey, a Redis-compatible store. It holds the list of jobs waiting for Immich."
+    doc: docs/runbooks/home-apps.md
+  - id: jellyfin
+    name: "Jellyfin"
+    layer: apps
+    on: [k3s-2]
+    step: 14
+    down: pinned
+    what: "Plays films and home videos on the TV. It stays on k3s-2, where the graphics chip and the film volume are."
+    try: "kubectl get pods -n media -o wide"
+    doc: docs/runbooks/home-apps.md
+  - id: navidrome
+    name: "Navidrome"
+    layer: apps
+    on: [k3s-2]
+    step: 14
+    down: pinned
+    what: "Music. It shares one folder with Jellyfin and Samba, and a volume like that can only be used on one node."
+    doc: docs/decisions/0019-music-navidrome.md
+  - id: samba
+    name: "Samba"
+    layer: apps
+    on: [k3s-2]
+    step: 14
+    down: pinned
+    what: "Shared folders for the Mac and phones. It has its own address, 192.168.1.41, because it doesn't use HTTP."
+    doc: docs/runbooks/home-apps.md
+  - id: n8n
+    name: "n8n"
+    layer: apps
+    on: [k3s-3]
+    step: 14
+    down: moves
+    what: "Automation. It sends a morning report on the homelab. It drafts, and a person publishes."
+    doc: docs/decisions/0021-n8n-automation.md
+  - id: homepage
+    name: "Dashboard"
+    layer: apps
+    on: [k3s-3]
+    step: 14
+    down: moves
+    what: "Homepage: one screen with a link to every app."
+    doc: docs/runbooks/apps-and-gitops.md
+  - id: sparkyfitness
+    name: "SparkyFitness"
+    layer: apps
+    on: [k3s-3]
+    step: 14
+    down: moves
+    what: "Food and exercise diary."
+    doc: docs/runbooks/home-apps.md
+  - id: pairdrop
+    name: "PairDrop"
+    layer: apps
+    on: [k3s-3]
+    step: 14
+    down: moves
+    what: "Sends files between devices on the home network."
+    doc: docs/runbooks/home-apps.md
+  - id: tvsetup
+    name: "TV setup page"
+    layer: apps
+    on: [k3s-3]
+    step: 14
+    down: moves
+    what: "A small page that helped install the Jellyfin app on the TV."
+    doc: docs/decisions/0018-tv-app-sideload.md
+  - id: farecheck
+    name: "FareCheck"
+    layer: apps
+    on: [k3s-2, k3s-3]
+    step: 15
+    down: copies
+    what: "farecheck.co.ke, a public product. It has its own domain, tunnel, database and firewall rules, so it is kept apart from everything else."
+    try: "kubectl get pods -n fare-check -o wide"
+    doc: docs/decisions/0017-fare-check-production-edge.md
+
+# how: same = the copy on the same node, mesh = between all copies of one part,
+#      any = the first copy found, all = every copy.
+links:
+  - {from: router, to: node, step: 1, how: nodes, say: "Ethernet cable to each machine"}
+  - {from: mac, to: router, step: 1, how: any, say: "home network"}
+  - {from: kubelet, to: containerd, step: 4, how: same, say: "tells it which containers to run"}
+  - {from: kubelet, to: apiserver, step: 5, how: same, say: "asks for work and reports back, through 192.168.1.10"}
+  - {from: apiserver, to: etcd, step: 5, how: same, say: "reads and writes the cluster state"}
+  - {from: scheduler, to: apiserver, step: 5, how: same, say: "watches for pods with no node"}
+  - {from: controller, to: apiserver, step: 5, how: same, say: "watches for anything out of line"}
+  - {from: kubevip, to: vip, step: 5, how: all, say: "one copy at a time holds the address"}
+  - {from: vip, to: apiserver, step: 5, how: all, say: "leads to the API server on the node that holds it"}
+  - {from: mac, to: vip, step: 5, how: any, say: "kubectl"}
+  - {from: flannel, to: flannel, step: 6, how: mesh, say: "wrapped pod traffic between nodes"}
+  - {from: kubeproxy, to: apiserver, step: 6, how: same, say: "watches Services and their pods"}
+  - {from: etcd, to: etcd, step: 7, how: mesh, say: "each write is copied, 2 of 3 must agree"}
+  - {from: coredns, to: apiserver, step: 7, how: same, say: "watches Services to learn their names"}
+  - {from: visitor, to: cloudflare, step: 8, how: any, say: "HTTPS"}
+  - {from: cloudflared, to: cloudflare, step: 8, how: all, say: "tunnel, opened from inside"}
+  - {from: cloudflared, to: blog, step: 8, how: same, say: "HTTP to the blog Service"}
+  - {from: cloudflared, to: landing, step: 8, how: same, say: "HTTP to the homepage Service"}
+  - {from: cloudflared, to: coredns, step: 8, how: same, say: "looks up the Service name"}
+  - {from: prometheus, to: nodeexporter, step: 9, how: all, say: "collects machine numbers"}
+  - {from: alloy, to: loki, step: 9, how: any, say: "sends logs"}
+  - {from: grafana, to: prometheus, step: 9, how: any, say: "asks for metrics"}
+  - {from: grafana, to: loki, step: 9, how: any, say: "asks for logs"}
+  - {from: mac, to: github, step: 10, how: any, say: "git push, then a pull request"}
+  - {from: argocd, to: github, step: 10, how: any, say: "pulls main about every 2 minutes"}
+  - {from: argocd, to: apiserver, step: 10, how: same, say: "applies what changed"}
+  - {from: metallb, to: lbip, step: 11, how: all, say: "one node at a time answers for the address"}
+  - {from: devices, to: lbip, step: 11, how: any, say: "opens a private app"}
+  - {from: sealedsecrets, to: apiserver, step: 11, how: same, say: "turns sealed values into Secrets"}
+  - {from: longhorn, to: longhorn, step: 12, how: mesh, say: "keeps two copies of each volume"}
+  - {from: prometheus, to: longhorn, step: 12, how: same, say: "stores its data"}
+  - {from: grafana, to: longhorn, step: 12, how: same, say: "stores its data"}
+  - {from: lbip, to: traefik, step: 13, how: all, say: "web traffic for every private app"}
+  - {from: traefik, to: grafana, step: 13, how: any, say: "grafana.lab"}
+  - {from: traefik, to: argocd, step: 13, how: any, say: "argocd.lab"}
+  - {from: metricsserver, to: kubelet, step: 13, how: all, say: "reads CPU and memory"}
+  - {from: traefik, to: miniflux, step: 14, how: same, say: "miniflux.lab"}
+  - {from: traefik, to: wallabag, step: 14, how: any, say: "wallabag.lab"}
+  - {from: traefik, to: linkding, step: 14, how: any, say: "linkding.lab"}
+  - {from: traefik, to: immich, step: 14, how: any, say: "photos.lab"}
+  - {from: traefik, to: jellyfin, step: 14, how: any, say: "jellyfin.lab"}
+  - {from: traefik, to: navidrome, step: 14, how: any, say: "music.lab"}
+  - {from: traefik, to: n8n, step: 14, how: any, say: "n8n.lab"}
+  - {from: traefik, to: homepage, step: 14, how: any, say: "home.lab"}
+  - {from: traefik, to: sparkyfitness, step: 14, how: any, say: "health.lab"}
+  - {from: traefik, to: pairdrop, step: 14, how: any, say: "drop.lab"}
+  - {from: traefik, to: tvsetup, step: 14, how: any, say: "tv.lab"}
+  - {from: devices, to: samba, step: 14, how: any, say: "shared folders, on 192.168.1.41"}
+  - {from: miniflux, to: minifluxdb, step: 14, how: any, say: "reads and writes articles"}
+  - {from: wallabag, to: wallabagdb, step: 14, how: any, say: "reads and writes articles"}
+  - {from: immich, to: immichdb, step: 14, how: any, say: "photo details and search"}
+  - {from: immich, to: immichml, step: 14, how: any, say: "asks what is in a photo"}
+  - {from: immich, to: immichcache, step: 14, how: any, say: "queues jobs"}
+  - {from: sparkyfitness, to: sparkydb, step: 14, how: any, say: "reads and writes the diary"}
+  - {from: minifluxdb, to: minifluxdb, step: 14, how: mesh, say: "streams writes to the standby"}
+  - {from: wallabagdb, to: wallabagdb, step: 14, how: mesh, say: "streams writes to the standby"}
+  - {from: cnpg, to: minifluxdb, step: 14, how: any, say: "creates and repairs it"}
+  - {from: cnpg, to: wallabagdb, step: 14, how: any, say: "creates and repairs it"}
+  - {from: jellyfin, to: deviceplugin, step: 14, how: any, say: "gets the graphics chip"}
+  - {from: jellyfin, to: longhorn, step: 14, how: same, say: "films and settings"}
+  - {from: navidrome, to: longhorn, step: 14, how: same, say: "music"}
+  - {from: samba, to: longhorn, step: 14, how: same, say: "shared folders"}
+  - {from: immich, to: longhorn, step: 14, how: same, say: "photos"}
+  - {from: linkding, to: longhorn, step: 14, how: same, say: "bookmarks"}
+  - {from: n8n, to: longhorn, step: 14, how: same, say: "workflows"}
+  - {from: fctunnel, to: cloudflare, step: 15, how: all, say: "its own tunnel"}
+  - {from: fctunnel, to: farecheck, step: 15, how: same, say: "HTTP to the FareCheck Service"}
+  - {from: farecheck, to: farecheckdb, step: 15, how: any, say: "reads and writes"}
+  - {from: farecheckdb, to: farecheckdb, step: 15, how: mesh, say: "streams writes to the standby"}
+  - {from: cnpg, to: farecheckdb, step: 15, how: any, say: "creates and repairs it"}
+  - {from: mac, to: tailnet, step: 16, how: any, say: "when away from home"}
+  - {from: subnetrouter, to: tailnet, step: 16, how: any, say: "joins from inside, no open port"}
+  - {from: subnetrouter, to: lbip, step: 16, how: any, say: "passes on app traffic"}
+  - {from: subnetrouter, to: vip, step: 16, how: any, say: "passes on kubectl"}
+  - {from: statuspush, to: prometheus, step: 17, how: any, say: "reads the health numbers"}
+  - {from: statuspush, to: statuspage, step: 17, how: any, say: "sends a report every minute"}
+  - {from: statuspage, to: cloudflare, step: 17, how: any, say: "checks FareCheck like a visitor"}
+  - {from: statuspage, to: telegram, step: 17, how: any, say: "sends the alert"}
+
+steps:
+  - title: "Three second-hand machines"
+    text:
+      - "Everything starts as a laptop and two mini PCs, plugged into the home router with network cables."
+      - "The router always gives each machine the same address: .11, .12 and .13. The cluster's own address, .10, is left unused for now."
+    learn: "Fix addresses before you install anything. Certificates and cluster membership are tied to them."
+    doc: docs/decisions/0005-hardware-purchase-and-network.md
+  - title: "Bare Ubuntu"
+    text:
+      - "Each machine gets Ubuntu 26.04, a static address, SSH keys and a short name."
+      - "Then come the settings Kubernetes insists on: swap off, the overlay and br_netfilter kernel modules, and IP forwarding on."
+    cmd: |
+      sudo swapoff -a
+      sudo modprobe overlay
+      sudo modprobe br_netfilter
+      sudo sysctl -w net.ipv4.ip_forward=1
+    learn: "These commands last until the next reboot. Ansible writes the same settings to disk, so every node ends up identical."
+    doc: ansible/playbooks/10-node-prep.yml
+  - title: "containerd runs the containers"
+    text:
+      - "Kubernetes doesn't run containers itself. It asks a runtime, and here that is containerd."
+      - "Two settings matter: its Kubernetes interface (CRI) must be on, and it must use systemd cgroups like the kubelet does."
+    cmd: |
+      containerd config default | sudo tee /etc/containerd/config.toml
+      # then set SystemdCgroup = true
+      sudo systemctl restart containerd
+    learn: "Docker's package ships with CRI switched off. My first kubeadm init failed with 'unknown service runtime.v1.RuntimeService' because of it."
+    doc: docs/build-log.md
+  - title: "kubelet joins each machine"
+    text:
+      - "The kubelet is the agent on every node. It tells containerd what to run."
+      - "Right now it restarts over and over, because there's no cluster to talk to. That's normal at this point."
+    cmd: |
+      sudo apt install kubelet kubeadm kubectl
+      sudo apt-mark hold kubelet kubeadm kubectl
+    learn: "Hold the versions. A routine apt upgrade should never upgrade your cluster."
+    doc: ansible/playbooks/10-node-prep.yml
+  - title: "kubeadm init: the first control plane"
+    text:
+      - "On k3s-1, kubeadm creates certificates and writes files to /etc/kubernetes/manifests. The kubelet sees the files and starts etcd, the API server, the scheduler and the controller manager as static pods."
+      - "kube-vip starts the same way and claims 192.168.1.10. The cluster is built behind that address from the first minute."
+    cmd: |
+      sudo kubeadm init \
+        --config /etc/kubernetes/kubeadm-config.yaml \
+        --upload-certs
+    learn: "The API server can't be scheduled by a cluster that doesn't exist yet. Static pods solve that: the kubelet runs them straight from files."
+    doc: docs/runbooks/ha-control-plane.md
+  - title: "Pods get a network"
+    text:
+      - "The node stays NotReady until a network plugin is installed. Flannel gives each node a slice of 10.244.0.0/16 and carries traffic between them."
+      - "kube-proxy, installed by kubeadm, makes Service addresses lead to real pods."
+    cmd: |
+      kubectl apply -f https://github.com/flannel-io/flannel/releases/download/v0.28.11/kube-flannel.yml
+      kubectl get nodes
+    learn: "The pod range you give kubeadm must match Flannel's. Leave it out and Flannel crash-loops with 'pod cidr not assigned'. I did that too."
+    doc: docs/build-log.md
+  - title: "Two more control planes"
+    text:
+      - "k3s-2 and k3s-3 join one at a time, as full control planes. etcd now has three copies and needs two to agree, so one machine can fail."
+      - "Look at the networking floor: nobody installed Flannel or kube-proxy on the new nodes. They are DaemonSets, so Kubernetes put a copy on each node by itself."
+    cmd: |
+      sudo kubeadm join 192.168.1.10:6443 \
+        --control-plane --certificate-key <key> \
+        --token <token> \
+        --discovery-token-ca-cert-hash sha256:<hash>
+    learn: "Two members would be worse than one: both must agree, so losing either stops the cluster. That's why it is three."
+    doc: docs/decisions/0002-three-control-plane-nodes.md
+  - title: "The first public site"
+    text:
+      - "The blog runs as two pods on two nodes. To publish it, cloudflared opens a tunnel from inside the house out to Cloudflare."
+      - "Visitors reach Cloudflare, and Cloudflare sends them down the tunnel. The router has no open ports."
+    cmd: |
+      kubectl apply -k k8s/blog
+      kubectl get pods -n blog -o wide
+    learn: "Two copies are only useful on two machines. A topology spread rule asks for that; without one you're relying on luck."
+    doc: docs/runbooks/blog-and-cloudflare-tunnel.md
+  - title: "Seeing inside"
+    text:
+      - "Prometheus collects numbers, Alloy and Loki collect logs, and Grafana draws both."
+      - "node-exporter runs on every node to report on the machine itself."
+    cmd: |
+      kubectl get pods -n monitoring -o wide
+    learn: "This can only watch while it has power itself. Step 17 deals with that."
+    doc: docs/runbooks/monitoring.md
+  - title: "Git takes over"
+    text:
+      - "Ansible installs one last thing, Argo CD, and points it at the repository. From here on, a change is a pull request. Once it's merged, Argo CD pulls it and applies it."
+      - "Everything in the next steps arrives this way. The blog and the monitoring came first and are still applied separately."
+    cmd: |
+      kubectl get applications -n argocd
+    learn: "Argo CD pulls from inside, so GitHub never needs a way into the house."
+    doc: docs/decisions/0014-gitops-argo-cd.md
+  - title: "First wave: secrets and addresses"
+    text:
+      - "Argo CD installs things in waves, because some depend on others. Sealed Secrets and MetalLB go first."
+      - "Sealed Secrets lets encrypted passwords live in a public repository. MetalLB gives the cluster a second address, 192.168.1.40, for the private apps."
+    learn: "MetalLB announced nothing at first. kubeadm marks control plane nodes as 'not for load balancers', and here every node is one."
+    doc: docs/decisions/0007-secrets-management.md
+  - title: "Storage that survives a dead machine"
+    text:
+      - "Without storage, a pod that moves loses its data. Longhorn joins the three disks together and keeps two copies of each normal volume, on different nodes."
+      - "Prometheus and Grafana can now move without losing their history."
+    cmd: |
+      kubectl get storageclass
+      kubectl get pvc -A
+    learn: "A copy is not a backup. Delete a file and both copies lose it."
+    doc: docs/decisions/0015-storage-longhorn.md
+  - title: "Front door, firewall, database operator"
+    text:
+      - "Traefik takes the .40 address and sends each name to the right app. kube-router starts enforcing the network policies. CloudNativePG gets ready to run PostgreSQL."
+      - "None of these are apps. They are what the apps will lean on."
+    cmd: |
+      kubectl get ingress -A
+      kubectl get networkpolicy -A
+    learn: "A NetworkPolicy is only a wish unless something enforces it. Flannel doesn't. Test yours from a pod that should be blocked."
+    doc: docs/runbooks/networkpolicy.md
+  - title: "The private apps"
+    text:
+      - "Last wave: photos, films, music, bookmarks, reading, health and automation. Each one is a folder in Git with a Deployment, a Service and an Ingress."
+      - "Look at which nodes they use. Miniflux keeps everything in its database, so it runs twice. Jellyfin needs the graphics chip in k3s-2, so it can't move."
+    cmd: |
+      kubectl get pods -A -o wide
+    learn: "Where an app keeps its data decides how well it survives. Apps that keep nothing on disk are the easy ones."
+    doc: docs/runbooks/home-apps.md
+  - title: "A public product, kept apart"
+    text:
+      - "FareCheck has real visitors, so it shares as little as possible: its own domain, its own tunnel and its own two-copy database."
+      - "Network policy lets only its tunnel and Prometheus reach the app."
+    cmd: |
+      kubectl get cluster,pods -n fare-check
+    learn: "Separate things so that one mistake has one victim."
+    doc: docs/decisions/0017-fare-check-production-edge.md
+  - title: "Reaching it from outside"
+    text:
+      - "One pod joins the private Tailscale network and offers exactly two addresses: .10 for kubectl and .40 for the apps."
+      - "Away from home, the laptop uses the same names and the same kubeconfig as at home."
+    learn: "Share the two addresses you need, not the whole home network."
+    doc: docs/runbooks/tailscale-policy.hujson
+  - title: "Someone watching from outside"
+    text:
+      - "When the house loses power, the monitoring loses it too. So the last piece lives outside: a status page on Cloudflare."
+      - "It checks FareCheck every minute and expects a report from the cluster every minute. If either one stops, Telegram gets a message."
+    learn: "Silence has to count as a failure. A dead cluster can't tell you it's dead."
+    doc: docs/incidents/2026-12-21-power-outage.md
+
+# Each hop is part@node, or a place.
+flows:
+  - id: visit
+    title: "A visitor opens the blog"
+    hops:
+      - {at: visitor, say: "Someone opens blog.njsafaris.com. DNS sends them to Cloudflare, not to the house."}
+      - {at: cloudflare, say: "Cloudflare ends the HTTPS connection, filters the request and picks one of the tunnel's open connections."}
+      - {at: cloudflared@k3s-2, say: "The request arrives at cloudflared through a tunnel that this pod opened earlier. Nothing came in through the router's front."}
+      - {at: coredns@k3s-2, say: "cloudflared needs an address for blog.blog.svc.cluster.local. CoreDNS answers with the Service IP."}
+      - {at: kubeproxy@k3s-2, say: "The Service IP isn't a real machine. Rules written by kube-proxy swap it for the IP of one blog pod. This time it's the pod on k3s-3."}
+      - {at: flannel@k3s-2, say: "That pod is on another node, so Flannel wraps the packet and sends it across the home network."}
+      - {at: flannel@k3s-3, say: "Flannel on k3s-3 unwraps it."}
+      - {at: kuberouter@k3s-3, say: "kube-router's rules check the policy: does this come from cloudflared? Yes, so it passes. Any other pod would be dropped."}
+      - {at: blog@k3s-3, say: "nginx returns the page, and the answer goes back the same way."}
+  - id: film
+    title: "The TV plays a film"
+    hops:
+      - {at: devices, say: "The TV opens jellyfin.lab.njsafaris.com. That name points to 192.168.1.40, which only works at home or over Tailscale."}
+      - {at: router, say: "The traffic stays on the home network. It never goes out to the internet."}
+      - {at: lbip, say: "MetalLB on one node answers for .40, so the packets go to that machine."}
+      - {at: traefik@k3s-2, say: "Traefik reads the name in the request and finds the matching Ingress rule."}
+      - {at: jellyfin@k3s-2, say: "Jellyfin starts the stream. If the TV can't play the format, it converts the video first."}
+      - {at: deviceplugin@k3s-2, say: "The conversion uses the graphics chip that the GPU plugin gave to this pod."}
+      - {at: longhorn@k3s-2, say: "The film itself is read from a Longhorn volume on this node."}
+  - id: kubectl
+    title: "You run kubectl get pods"
+    hops:
+      - {at: mac, say: "kubectl reads the kubeconfig and calls https://192.168.1.10:6443."}
+      - {at: vip, say: "Whichever node holds the address right now receives the call. kubectl doesn't know or care which."}
+      - {at: apiserver@k3s-3, say: "The API server checks your certificate, then checks you're allowed to list pods."}
+      - {at: etcd@k3s-3, say: "The state lives in etcd. The API server is the only thing that talks to it."}
+      - {at: apiserver@k3s-3, say: "The list goes back to your terminal. No other node was asked."}
+  - id: deploy
+    title: "A git push becomes a pod"
+    hops:
+      - {at: mac, say: "You push a branch and open a pull request. Checks run on GitHub, and you merge."}
+      - {at: github, say: "main now describes something the cluster doesn't have yet."}
+      - {at: argocd@k3s-2, say: "Argo CD looks at main about every two minutes. It sees the difference."}
+      - {at: apiserver@k3s-2, say: "It sends the new manifest to the API server."}
+      - {at: etcd@k3s-2, say: "The new Deployment is stored, once 2 of the 3 etcd copies agree."}
+      - {at: controller@k3s-2, say: "The controller manager sees a Deployment with no pods, and creates the pod objects."}
+      - {at: scheduler@k3s-3, say: "The scheduler sees a pod with no node, compares the machines and picks k3s-3."}
+      - {at: kubelet@k3s-3, say: "The kubelet on k3s-3 sees a pod assigned to it."}
+      - {at: containerd@k3s-3, say: "containerd pulls the image and starts the container. The kubelet reports it as Running."}
+  - id: write
+    title: "Miniflux saves an article"
+    hops:
+      - {at: miniflux@k3s-2, say: "Miniflux writes to miniflux-db-rw. The rw Service always points to the database copy that accepts writes."}
+      - {at: coredns@k3s-2, say: "CoreDNS turns the name into the Service IP."}
+      - {at: minifluxdb@k3s-3, say: "The primary database, on k3s-3, saves the row."}
+      - {at: longhorn@k3s-3, say: "The data lands on a Longhorn volume. It has one copy, because PostgreSQL does its own copying."}
+      - {at: minifluxdb@k3s-1, say: "The primary streams the change to the standby on k3s-1. If k3s-3 dies, CloudNativePG promotes this one, and the rw Service follows it."}
+  - id: away
+    title: "You open an app away from home"
+    hops:
+      - {at: mac, say: "You're in a café. Tailscale is on, and you open photos.lab.njsafaris.com."}
+      - {at: tailnet, say: "Tailscale checks its policy: your device may reach .40 on the web ports, and .10 for kubectl. Nothing else."}
+      - {at: subnetrouter@k3s-2, say: "The Tailscale pod inside the cluster receives the traffic. It connected outwards, so no port is open at home."}
+      - {at: lbip, say: "It passes the request to 192.168.1.40, as if you were on the sofa."}
+      - {at: traefik@k3s-2, say: "Traefik matches the name."}
+      - {at: immich@k3s-2, say: "Your photos open."}
+  - id: alarm
+    title: "The power goes out"
+    hops:
+      - {at: prometheus@k3s-2, say: "On a normal minute, Prometheus has fresh numbers from every node."}
+      - {at: statuspush@k3s-1, say: "A small job reads them and sends a report out of the house."}
+      - {at: statuspage, say: "Then the power fails. The reports stop, and the checks from Cloudflare fail too. After three bad minutes in a row, that counts as an outage."}
+      - {at: telegram, say: "A message reaches the phone over the mobile network. Nothing at home had to be working."}

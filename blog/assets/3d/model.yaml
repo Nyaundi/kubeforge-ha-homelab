@@ -498,9 +498,8 @@ parts:
     layer: apps
     on: [k3s-1]
     step: 14
-    down: moves
-    avoid: [k3s-3]
-    what: "Recognises faces and objects, so you can search your photos in words."
+    down: pinned
+    what: "Recognises faces and objects, so you can search your photos in words. Its only disk is on this node: when k3s-1 stopped on 28 December, Kubernetes tried to start it on k3s-2 and couldn't."
     doc: docs/runbooks/home-apps.md
   - id: immichcache
     name: "Immich queue"

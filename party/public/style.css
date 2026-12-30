@@ -166,3 +166,7 @@ input.num { text-align: right; }
   #undo { flex: 0 0 auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.free { display: flex; align-items: center; gap: .5rem; min-height: 44px; font-size: .9375rem; font-weight: 600; text-align: left; cursor: pointer; }
+.free input { width: 22px; height: 22px; min-height: 0; flex: none; margin: 0; accent-color: var(--pick); }
+/* Already on a phone: no need to send the link there. */
+@media (pointer: coarse) { #phone { display: none; } }

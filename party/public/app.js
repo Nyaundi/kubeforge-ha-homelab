@@ -75,7 +75,7 @@ const lineCost = (r) => (r.by ? 0 : (r.price ?? 0) * (r.qty ?? 1));
 function sums() {
   const drinks = party.drinks.reduce((s, r) => s + lineCost(r), 0);
   const plan = party.plan.reduce((s, r) => s + (r.cost ?? 0), 0);
-  const payers = party.guests.filter((g) => g.name.trim() && g.rsvp !== "no");
+  const payers = party.guests.filter((g) => g.name.trim() && g.rsvp !== "no" && !g.free);
   const people = payers.length + 1; // the host pays too
   const total = drinks + plan;
   return {
@@ -168,6 +168,17 @@ document.getElementById("share").onclick = async () => {
     }
   } catch (e) {
     if (e.name !== "AbortError") prompt("Copy this invite link:", url);
+  }
+};
+
+// The host's own link, to open once on another device.
+document.getElementById("phone").onclick = async () => {
+  const url = `${location.origin}/#key=${credential()}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    say("Edit link copied. Send it only to yourself: anyone who has it can change everything.");
+  } catch {
+    prompt("Copy this link and send it only to yourself. Anyone who has it can change everything:", url);
   }
 };
 
@@ -343,11 +354,19 @@ function drawReply() {
         }, el("span", { cls: "ring" }, emoji(EMOJI[v])), t))));
 }
 
+// Free guests stay on the list but aren't counted when the cost is split.
+function freeBox(g, i) {
+  const box = el("input", { type: "checkbox", id: `f-g${i}-free`, checked: !!g.free });
+  box.onchange = () => { g.free = box.checked; draw(); changed(); };
+  return el("label", { cls: "free" }, box, "Doesn't pay", el("span", { cls: "sr", textContent: ` (guest ${i + 1})` }));
+}
+
 function drawGuests() {
   const guest = (g, i) => {
     if (editing) return el("li", { cls: "guest" },
       field(g, "name", { id: `g${i}-name`, label: `Guest ${i + 1}`, hideLabel: true, hint: "Open spot", max: 40 }),
-      choice(g, "rsvp", { id: `g${i}-rsvp`, label: `Guest ${i + 1}'s answer`, hideLabel: true, options: [["", "No reply"], ...Object.entries(RSVP)] }));
+      choice(g, "rsvp", { id: `g${i}-rsvp`, label: `Guest ${i + 1}'s answer`, hideLabel: true, options: [["", "No reply"], ...Object.entries(RSVP)] }),
+      freeBox(g, i));
     if (!g.name) return el("li", { cls: "guest open" }, face(""), el("span", { cls: "state", textContent: "Open spot" }));
     return el("li", { cls: "guest " + (g.rsvp || "waiting") },
       el("span", { cls: "badge" }, face(g.name), g.rsvp ? emoji(EMOJI[g.rsvp]) : null),
@@ -356,7 +375,7 @@ function drawGuests() {
   return el("section", { cls: "card" },
     el("header", { cls: "head" }, el("h2", { textContent: "Guest list" }), el("p", { id: "spots" })),
     el("ul", { cls: "guests", id: "guests" }, party.guests.map(guest)),
-    editing && addButton("Add a spot", "guests", () => ({ name: "", rsvp: "", paid: null })));
+    editing && addButton("Add a spot", "guests", () => ({ name: "", rsvp: "", paid: null, free: false })));
 }
 
 function drawHost() {
@@ -462,7 +481,7 @@ const block = (title, id, rows, empty, extra) => el("section", { cls: "block" },
 
 function drawPaid() {
   if (role === "nobody") return null;
-  const rows = party.guests.map((g, i) => !g.name || (g.rsvp === "no" && !g.paid) ? null :
+  const rows = party.guests.map((g, i) => !g.name || ((g.rsvp === "no" || g.free) && !g.paid) ? null :
     el("li", { cls: "row paid" }, el("span", { textContent: g.name }), el("span", { cls: "quiet", attrs: { "data-owes": i } }),
       field(g, "paid", { id: `g${i}-paid`, label: `Paid by ${g.name}`, hideLabel: true, type: "number", cls: "num", show: g.paid ? ksh(g.paid) : ksh(0) })))
     .filter(Boolean);
@@ -550,7 +569,7 @@ function updateSums() {
     n.classList.toggle("quiet", !!r.by || r.price == null);
   });
   document.querySelectorAll("[data-owes]").forEach((n) => {
-    const g = party.guests[n.dataset.owes], owes = (g.rsvp === "no" ? 0 : s.each) - (g.paid ?? 0);
+    const g = party.guests[n.dataset.owes], owes = (g.rsvp === "no" || g.free ? 0 : s.each) - (g.paid ?? 0);
     n.textContent = !s.total && !g.paid ? "" : owes > 0 ? `${ksh(owes)} to go` : owes < 0 ? `${ksh(-owes)} extra` : "Paid up";
   });
 }

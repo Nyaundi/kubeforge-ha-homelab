@@ -12,7 +12,7 @@ A guest list, plan and budget for one party. It runs on a Cloudflare Worker + D1
 - **One invite link for everyone:** a guest can answer for another guest. Fine for friends, not for strangers.
 - **Data:** names and prices are in D1, not in this repository.
 - **Saving at the same time:** guest replies are retried, and the host's edits are merged with them.
-- **Budget:** a drink someone is bringing costs the shared budget nothing. People who can't come aren't in the split.
+- **Budget:** a drink someone is bringing costs the shared budget nothing. People who can't come, or are marked "Doesn't pay", aren't in the split.
 
 ## Pictures
 - **Poster and confetti:** original artwork made for this page.
@@ -22,6 +22,8 @@ A guest list, plan and budget for one party. It runs on a Cloudflare Worker + D1
 ```bash
 open "https://party.njsafaris.com/#key=$(cat ~/.config/kubeforge/party-edit-key)"
 ```
+
+To edit on a phone, press **Edit on my phone** on the computer, send the copied link to yourself and open it on the phone once.
 
 ## Deploy
 ```bash

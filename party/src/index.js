@@ -40,7 +40,7 @@ function clean(d) {
     budget: amount(d.budget),
     guests: list(d.guests, 30).map((g) => {
       const name = text(typeof g === "string" ? g : g?.name, 40);
-      return { name, rsvp: name && RSVP.includes(g?.rsvp) ? g.rsvp : "", paid: name ? amount(g?.paid) : null };
+      return { name, rsvp: name && RSVP.includes(g?.rsvp) ? g.rsvp : "", paid: name ? amount(g?.paid) : null, free: !!name && g?.free === true };
     }),
     drinks: list(d.drinks, 60).map((r) => ({
       item: text(r?.item, 80), qty: amount(r?.qty), price: amount(r?.price), by: text(r?.by, 40),
@@ -83,7 +83,7 @@ function view({ version, data }, role, env) {
   if (role === "nobody") {
     data = {
       ...data, place: "", payTo: "",
-      guests: data.guests.map(({ name, rsvp }) => ({ name, rsvp, paid: null })),
+      guests: data.guests.map(({ name, rsvp, free }) => ({ name, rsvp, free, paid: null })),
     };
   }
   return { version, role, data, ...(role === "host" && { invite: (env.GUEST_KEY || "").trim() }) };
@@ -101,7 +101,7 @@ function guestAction(data, body) {
     else {
       const open = data.guests.find((g) => !g.name);
       if (!open) return ["Every spot is taken. Ask the host to add one.", 409];
-      Object.assign(open, { name, rsvp: body.rsvp, paid: null });
+      Object.assign(open, { name, rsvp: body.rsvp, paid: null, free: false });
     }
     // Someone who can't come isn't bringing anything either.
     if (body.rsvp === "no") for (const d of data.drinks) if (d.by && same(d.by, name)) d.by = "";

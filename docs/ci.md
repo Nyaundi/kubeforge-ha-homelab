@@ -26,6 +26,7 @@ What a production repo at a large tech company typically gates on, and what this
 | 18 | `kubectl diff` / Argo diff preview against the live cluster | surprises at sync | ⛔ | needs cluster credentials in CI; the cluster is private. Argo shows the diff instead |
 | 19 | Policy-as-code (OPA/Kyverno) | org rules beyond Trivy | ⛔ | later; Trivy + restricted PSS cover it for now |
 | 20 | Signed images + provenance (cosign / SLSA) | tampered images | ⛔ | later; see fare-check `docs/ci.md` |
+| 21 | Agent guard tests | a broken safety hook for AI agents | ✅ | `ci.yml` → `.claude/hooks/test_guard.py` |
 
 ## Run locally
 
@@ -34,6 +35,7 @@ yamllint gitops k8s ansible .github
 ./scripts/ci/validate-manifests.sh
 helm lint gitops/root
 git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
+python3 .claude/hooks/test_guard.py
 actionlint
 gitleaks git --redact .
 trivy config --severity HIGH,CRITICAL gitops/apps/fare-check

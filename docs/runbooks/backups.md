@@ -97,4 +97,6 @@ On 30 December 2026, on the Mac, using the images, commands and user IDs from th
 
 The cluster's API accepted every job in a dry run, which saves nothing.
 
-**Not tested yet:** R2 itself and its lock rules, the jobs running in the cluster, real data, and a full restore into a live app.
+The same day, against the real R2 bucket: a small test file was backed up and restored, and R2 refused to delete that backup ("The object is locked by the bucket policy"). It was made under the name `setup-test` and can be deleted after 14 days.
+
+**Not tested yet:** the jobs running in the cluster, real data, and a full restore into a live app.

@@ -13,6 +13,8 @@ const link = new URLSearchParams(location.hash.slice(1));
 for (const k of ["key", "invite"]) if (link.get(k)) memory.set(k, link.get(k));
 const linked = { key: link.get("key"), invite: link.get("invite") };
 if (linked.key || linked.invite) history.replaceState(null, "", location.pathname);
+// A link pasted into a tab already on this page only changes the part after #, so load it properly.
+addEventListener("hashchange", () => { if (/[#&](key|invite)=/.test(location.hash)) location.reload(); });
 const credential = () => linked.key || memory.get("key") || linked.invite || memory.get("invite") || "";
 const auth = () => (credential() ? { authorization: "Bearer " + credential() } : {});
 
@@ -156,20 +158,38 @@ undoEl.onclick = () => {
   changed("Put back. Saving…");
 };
 modeEl.onclick = () => { editing = !editing; draw(); scrollTo(0, 0); };
-document.getElementById("share").onclick = async () => {
-  const url = `${location.origin}/#invite=${invite}`;
-  const when = party.date ? `, ${longDate(party.date)}` : "";
+// Several ways to send the invite, because phones and in-app browsers block different ones.
+const panel = document.getElementById("invite");
+const inviteLink = document.getElementById("invite-link");
+const inviteSay = (t) => { document.getElementById("invite-status").textContent = t; };
+const inviteText = () =>
+  `${party.title}${party.date ? `, ${longDate(party.date)}` : ""}. Tell me if you're coming: ${inviteLink.value}`;
+document.getElementById("share").onclick = () => {
+  inviteLink.value = `${location.origin}/#invite=${invite}`;
+  document.getElementById("whatsapp").href = "whatsapp://send?text=" + encodeURIComponent(inviteText());
+  document.getElementById("more").hidden = !navigator.share;
+  inviteSay("");
+  panel.showModal();
+};
+document.getElementById("copy").onclick = async () => {
   try {
-    if (navigator.share && matchMedia("(pointer: coarse)").matches)
-      await navigator.share({ title: party.title, text: `${party.title}${when}. Tell me if you're coming:`, url });
-    else {
-      await navigator.clipboard.writeText(url);
-      say("Invite link copied. Paste it in your group chat.");
-    }
+    await navigator.clipboard.writeText(inviteLink.value);
+  } catch {
+    inviteLink.focus();
+    inviteLink.setSelectionRange(0, inviteLink.value.length);
+    if (!document.execCommand("copy")) return inviteSay("Your browser blocked copying. Press and hold the link above, then choose Copy.");
+  }
+  inviteSay("Copied. Paste it in your group chat.");
+};
+document.getElementById("more").onclick = async () => {
+  try {
+    await navigator.share({ text: inviteText() }); // the link is in the text: some apps drop a separate one
   } catch (e) {
-    if (e.name !== "AbortError") prompt("Copy this invite link:", url);
+    if (e.name !== "AbortError") inviteSay("Your browser blocked sharing. Use Copy link instead.");
   }
 };
+document.getElementById("close").onclick = () => panel.close();
+panel.onclick = (e) => { if (e.target === panel) panel.close(); };
 
 // The host's own link, to open once on another device.
 document.getElementById("phone").onclick = async () => {

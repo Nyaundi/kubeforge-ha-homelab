@@ -170,3 +170,12 @@ input.num { text-align: right; }
 .free input { width: 22px; height: 22px; min-height: 0; flex: none; margin: 0; accent-color: var(--pick); }
 /* Already on a phone: no need to send the link there. */
 @media (pointer: coarse) { #phone { display: none; } }
+
+/* Invite panel */
+dialog { width: min(26rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0; border-radius: 1.25rem; background: #fff; color: var(--ink); }
+dialog::backdrop { background: rgb(17 17 20 / .6); }
+.panel { display: grid; gap: .8rem; padding: 1.4rem; }
+.panel .btn, .panel button { width: 100%; min-height: 50px; }
+.panel .soft { border-color: var(--field); }
+#invite-status { font-weight: 650; }
+#invite-status:empty { display: none; }

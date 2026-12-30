@@ -23,6 +23,8 @@ A guest list, plan and budget for one party. It runs on a Cloudflare Worker + D1
 open "https://party.njsafaris.com/#key=$(cat ~/.config/kubeforge/party-edit-key)"
 ```
 
+**Share invite link** offers WhatsApp, copy and the phone's own share menu, because browsers block different ones.
+
 To edit on a phone, press **Edit on my phone** on the computer, send the copied link to yourself and open it on the phone once.
 
 ## Deploy

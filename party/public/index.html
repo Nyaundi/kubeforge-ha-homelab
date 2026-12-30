@@ -24,6 +24,18 @@
   <button id="share" type="button">Share invite link</button>
   <button id="mode" type="button">See it as a guest</button>
 </div>
+<dialog id="invite" aria-labelledby="invite-title">
+  <div class="panel">
+    <h2 id="invite-title">Invite your friends</h2>
+    <p>Everyone gets the same link. It lets them reply and see the place.</p>
+    <a id="whatsapp" class="btn" href="#">Send on WhatsApp</a>
+    <button id="copy" type="button">Copy link</button>
+    <button id="more" type="button" class="soft">More apps</button>
+    <label class="f"><span>Invite link</span><input id="invite-link" readonly></label>
+    <p id="invite-status" role="status"></p>
+    <button id="close" type="button" class="soft">Close</button>
+  </div>
+</dialog>
 <p id="note" class="note" role="status" hidden></p>
 <main id="app"><p class="loading">Loading the party…</p></main>
 <noscript><p class="loading">This page needs JavaScript to show the party.</p></noscript>

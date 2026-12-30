@@ -45,6 +45,7 @@ function clean(d) {
     drinks: list(d.drinks, 60).map((r) => ({
       item: text(r?.item, 80), qty: amount(r?.qty), price: amount(r?.price), by: text(r?.by, 40),
     })),
+    menu: list(d.menu, 40).map((r) => ({ dish: text(r?.dish, 60) })),
     plan: list(d.plan, 60).map((r) => ({
       time: clock(r?.time), what: text(r?.what, 160), cost: amount(r?.cost),
     })),

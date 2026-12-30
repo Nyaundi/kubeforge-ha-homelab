@@ -35,7 +35,6 @@ const el = (tag, props = {}, ...kids) => {
 const PATHS = {
   yes: "M5 12.5l4.5 4.5L19 7.5", maybe: "M5 12h14", no: "M6.5 6.5l11 11M17.5 6.5l-11 11",
   calendar: "M5 6h14v14H5zM5 10.5h14M9 3.5v4M15 3.5v4", map: "M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
-  wheel: "M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM2.8 11h6.9M14.3 11h6.9M12 14.5v7",
 };
 function icon(name) {
   const ns = "http://www.w3.org/2000/svg";
@@ -88,7 +87,7 @@ function sums() {
 
 // ---------- saving (host) ----------
 // Three-way merge: keep the host's edits and take in what guests changed meanwhile.
-const rowKey = (r) => (r && typeof r === "object" ? r.name || r.item || r.what : r) || "";
+const rowKey = (r) => (r && typeof r === "object" ? r.name || r.item || r.what || r.dish : r) || "";
 function merge(was, mine, theirs) {
   if (equal(was, mine)) return theirs;
   if (equal(was, theirs) || was == null || theirs == null) return mine;
@@ -219,6 +218,7 @@ async function answer(rsvp) {
     reply.other = "";
     memory.set("me", saved.name);
     draw();
+    if (rsvp === "yes") celebrate();
   }
 }
 
@@ -269,28 +269,46 @@ const addButton = (label, list, blank) =>
     },
   });
 
+const EMOJI = { yes: "👍", maybe: "🤔", no: "😢" };
+const emoji = (e) => el("span", { cls: "emoji", textContent: e, attrs: { "aria-hidden": "true" } });
+// A round "face": the first letter on a colour picked from the name.
+function face(name, cls = "") {
+  const hue = [...name].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 6, 7);
+  return el("span", { cls: `face c${hue} ${cls}`, textContent: name ? [...name][0].toUpperCase() : "+", attrs: { "aria-hidden": "true" } });
+}
+
 function drawWhen() {
   const soon = until();
+  if (editing) return el("div", { cls: "when" },
+    field(party, "date", { id: "date", label: "Date", type: "date" }),
+    field(party, "time", { id: "time", label: "Start time", type: "time" }),
+    field(party, "place", { id: "place", label: "Place (only people with the invite link see this)", max: 120 }),
+    field(party, "host", { id: "host", label: "Host's name", max: 40 }));
   return el("div", { cls: "when" },
-    soon && el("p", { cls: "soon", textContent: soon }),
-    el("div", { cls: "facts-row" },
-      field(party, "date", { id: "date", label: "Date", type: "date", show: party.date ? longDate(party.date) : "Date to be set" }),
-      field(party, "time", { id: "time", label: "Start time", type: "time", show: party.time ? clock(party.time) : "Time to be set" }),
-      editing
-        ? field(party, "place", { id: "place", label: "Place (only people with the invite link see this)", max: 120 })
-        : el("span", {}, party.place || (role === "nobody" ? "Place is on your invite link" : "Place to be set"))),
-    !editing && el("div", { cls: "links" },
-      party.date && el("a", { cls: "btn quiet-btn", href: "/party.ics" }, icon("calendar"), "Add to calendar"),
+    el("p", { cls: "day", textContent: party.date ? longDate(party.date) : "Date to be set" }),
+    el("p", { cls: "hour" }, party.time ? clock(party.time) : "Time to be set", soon && el("span", { cls: "soon", textContent: soon })),
+    el("p", { cls: "line" }, face(party.host || "Host"), el("span", {}, "Hosted by ", el("strong", { textContent: party.host || "the host" }))),
+    el("p", { cls: "line" }, el("span", { cls: "face pin" }, icon("map")),
+      el("span", {}, party.place ? el("strong", { textContent: party.place }) : role === "nobody" ? "Place is on your invite link" : "Place to be set")),
+    el("div", { cls: "links" },
+      party.date && el("a", { cls: "btn soft", href: "/party.ics" }, icon("calendar"), "Add to calendar"),
       party.place && el("a", {
-        cls: "btn quiet-btn", target: "_blank", rel: "noreferrer",
+        cls: "btn soft", target: "_blank", rel: "noreferrer",
         href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(party.place),
       }, icon("map"), "Directions")));
+}
+
+function drawPoster() {
+  const d = party.date && new Date(party.date + "T12:00:00");
+  return el("div", { cls: "poster", attrs: { "aria-hidden": "true" } },
+    el("span", { textContent: d ? d.getDate() : "Party" }),
+    d && el("span", { textContent: d.toLocaleDateString("en-GB", { month: "short" }).slice(0, 3) }));
 }
 
 function drawReply() {
   if (editing) return null;
   if (role === "nobody")
-    return el("section", { cls: "reply" },
+    return el("section", { cls: "card reply" },
       el("h2", { textContent: "Are you coming?" }),
       el("p", { textContent: "Open the invite link from the group chat to reply and see the place." }));
 
@@ -313,34 +331,31 @@ function drawReply() {
   const other = el("input", { id: "other", value: reply.other, maxLength: 40, autocomplete: "given-name" });
   other.oninput = () => { reply.other = other.value; };
 
-  return el("section", { cls: "reply" },
+  return el("section", { cls: "card reply" },
     el("h2", { textContent: "Are you coming?" }),
-    el("div", { cls: "who" },
-      el("label", { cls: "f" }, el("span", { textContent: "Your name" }), who),
-      reply.who === "+" ? el("label", { cls: "f" }, el("span", { textContent: "Type your name" }), other) : null),
+    el("label", { cls: "f" }, el("span", { textContent: "Your name" }), who),
+    reply.who === "+" ? el("label", { cls: "f" }, el("span", { textContent: "Type your name" }), other) : null,
     el("div", { cls: "answers", attrs: { role: "group", "aria-label": "Your answer" } },
       Object.entries(RSVP).map(([v, t]) =>
         el("button", {
           type: "button", id: "a-" + v, cls: "answer", disabled: reply.busy, onclick: () => answer(v),
           attrs: { "aria-pressed": String(mine?.rsvp === v) },
-        }, icon(v), t))));
+        }, el("span", { cls: "ring" }, emoji(EMOJI[v])), t))));
 }
 
-function drawBus() {
-  const seat = (g, i) => {
-    if (editing) return el("li", { cls: "seat" },
-      field(g, "name", { id: `g${i}-name`, label: `Guest ${i + 1}`, hideLabel: true, hint: "Open", max: 40 }),
+function drawGuests() {
+  const guest = (g, i) => {
+    if (editing) return el("li", { cls: "guest" },
+      field(g, "name", { id: `g${i}-name`, label: `Guest ${i + 1}`, hideLabel: true, hint: "Open spot", max: 40 }),
       choice(g, "rsvp", { id: `g${i}-rsvp`, label: `Guest ${i + 1}'s answer`, hideLabel: true, options: [["", "No reply"], ...Object.entries(RSVP)] }));
-    if (!g.name) return el("li", { cls: "seat open" }, "Open spot");
-    return el("li", { cls: "seat " + (g.rsvp || "waiting") }, el("span", { textContent: g.name }),
-      el("span", { cls: "state" }, g.rsvp ? icon(g.rsvp) : null, RSVP[g.rsvp] || "No reply"));
+    if (!g.name) return el("li", { cls: "guest open" }, face(""), el("span", { cls: "state", textContent: "Open spot" }));
+    return el("li", { cls: "guest " + (g.rsvp || "waiting") },
+      el("span", { cls: "badge" }, face(g.name), g.rsvp ? emoji(EMOJI[g.rsvp]) : null),
+      el("strong", { textContent: g.name }), el("span", { cls: "state", textContent: RSVP[g.rsvp] || "No reply" }));
   };
-  return el("section", { cls: "bus" },
-    el("header", {},
-      el("div", {}, el("h2", { textContent: "Who's coming" }), el("p", { id: "spots" })),
-      el("div", { cls: "seat host" }, icon("wheel"),
-        field(party, "host", { id: "host", label: "Host's name", hideLabel: true, show: party.host || "Host", hint: "Host", max: 40 }))),
-    el("ul", { cls: "seats", id: "guests" }, party.guests.map(seat)),
+  return el("section", { cls: "card" },
+    el("header", { cls: "head" }, el("h2", { textContent: "Guest list" }), el("p", { id: "spots" })),
+    el("ul", { cls: "guests", id: "guests" }, party.guests.map(guest)),
     editing && addButton("Add a spot", "guests", () => ({ name: "", rsvp: "", paid: null })));
 }
 
@@ -348,13 +363,59 @@ function drawHost() {
   if (editing) {
     const box = el("textarea", { id: "f-about", rows: 6, maxLength: 400, value: party.about || "" });
     box.oninput = () => { party.about = box.value; changed(); };
-    return el("section", { cls: "about" }, el("h2", { textContent: "Your host" }),
-      el("label", { cls: "f" }, el("span", { textContent: "A few words about you" }), box));
+    return el("section", { cls: "about" },
+      el("label", { cls: "f" }, el("span", { textContent: "A few words about the host" }), box));
   }
   if (!party.about) return null;
   return el("section", { cls: "about" },
     el("h2", { textContent: party.host ? `Meet ${party.host}` : "Your host" }),
     el("p", { textContent: party.about }));
+}
+
+// Photos ship with the site. A dish without one gets a plain tile with its first letter.
+function drawMenu() {
+  if (!party.menu.length && !editing) return null;
+  const slug = (s) => s.toLowerCase().trim().replace(/[^a-z]+/g, "-");
+  const dish = (r, i) => {
+    const photo = PHOTOS[slug(r.dish)];
+    const picture = photo
+      ? el("img", { src: `/food/${slug(r.dish)}.jpg`, alt: "", width: 480, height: 480, loading: "lazy", decoding: "async" })
+      : el("span", { cls: "no-photo", textContent: r.dish.trim()[0]?.toUpperCase() || "?", attrs: { "aria-hidden": "true" } });
+    return el("li", { cls: "dish" }, picture,
+      editing
+        ? el("div", { cls: "dish-edit" }, field(r, "dish", { id: `m${i}-dish`, label: `Dish ${i + 1}`, hideLabel: true, max: 60 }), removeButton("menu", i, r.dish || "this dish"))
+        : el("strong", { textContent: r.dish || "Surprise dish" }));
+  };
+  const credits = party.menu.map((r) => [r.dish, PHOTOS[slug(r.dish)]]).filter(([, p]) => p);
+  return el("section", { cls: "card" },
+    el("header", { cls: "head" }, el("h2", { textContent: "On the menu" })),
+    party.menu.length ? el("ul", { cls: "menu", id: "menu" }, party.menu.map(dish)) : el("p", { cls: "empty", textContent: "Add what you're cooking." }),
+    editing && addButton("Add a dish", "menu", () => ({ dish: "" })),
+    credits.length && !editing ? el("details", { cls: "credits" }, el("summary", { textContent: "Photo credits" }),
+      el("ul", {}, credits.map(([name, [by, licence, licenceUrl, page]]) => el("li", {}, `${name}: `,
+        el("a", { href: page, target: "_blank", rel: "noreferrer", textContent: by || "photo" }), ", ",
+        el("a", { href: licenceUrl, target: "_blank", rel: "noreferrer", textContent: licence }), ", cropped")))) : null);
+}
+
+// A short confetti burst when someone says they're coming.
+function celebrate() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const from = document.getElementById("a-yes")?.getBoundingClientRect();
+  if (!from) return;
+  const colours = ["#ff7a45", "#ff4fa3", "#7b6cff", "#2fb8ff", "#ffc53d", "#38c98b"];
+  for (let i = 0; i < 44; i++) {
+    const bit = el("span", { cls: "bit", attrs: { "aria-hidden": "true" } });
+    bit.style.left = from.left + from.width / 2 + "px";
+    bit.style.top = from.top + "px";
+    bit.style.background = colours[i % colours.length];
+    document.body.append(bit);
+    const x = (Math.random() - .5) * 420, y = -80 - Math.random() * 260, turn = Math.random() * 900;
+    bit.animate([
+      { transform: "none", opacity: 1 },
+      { transform: `translate(${x * .8}px, ${y}px) rotate(${turn / 2}deg)`, opacity: 1, offset: .4, easing: "ease-in" },
+      { transform: `translate(${x}px, ${y + 480}px) rotate(${turn}deg)`, opacity: 0 },
+    ], { duration: 1500 + Math.random() * 700, easing: "ease-out" }).onfinish = () => bit.remove();
+  }
 }
 
 function drinkRow(r, i) {
@@ -427,14 +488,17 @@ function draw() {
   note.hidden = !reply.note || editing;
 
   app.replaceChildren(...[
-    el("header", { cls: "top" },
-      el("div", {},
-        el("h1", {}, field(party, "title", { id: "title", label: "Party name", hideLabel: true, max: 60 })),
-        drawWhen()),
-      drawReply()),
-    el("div", { cls: "cols" },
-      el("div", { cls: "side" }, drawBus(), drawHost()),
-      el("div", { cls: "money" },
+    el("h1", {}, field(party, "title", { id: "title", label: "Party name", hideLabel: true, max: 60 })),
+    drawWhen(),
+    el("div", { cls: "side" }, drawPoster(), drawReply()),
+    el("div", { cls: "rest" },
+      drawHost(),
+      drawGuests(),
+      drawMenu(),
+      el("section", { cls: "card" },
+        block("The plan", "plan", party.plan.map((r, i) => (editing || r.what || r.cost != null ? planRow(r, i) : null)).filter(Boolean), editing ? "Add each part of the night, with a time and a cost." : "The plan is still being written.",
+          editing && addButton("Add to the plan", "plan", () => ({ time: "", what: "", cost: null })))),
+      el("div", { cls: "card" },
         el("section", { cls: "total" },
           el("div", {}, el("h2", { textContent: "Budget" }), el("p", { cls: "sum", id: "total" }), el("p", { id: "each" })),
           el("div", { cls: "limit" },
@@ -443,9 +507,8 @@ function draw() {
             el("p", { id: "left" }))),
         block("Drinks", "drinks", party.drinks.map(drinkRow), "No drinks on the list yet.",
           editing && addButton("Add a drink", "drinks", () => ({ item: "", qty: null, price: null, by: "" }))),
-        block("The plan", "plan", party.plan.map(planRow), editing ? "Add each part of the night, with a time and a cost." : "The plan is still being written.",
-          editing && addButton("Add to the plan", "plan", () => ({ time: "", what: "", cost: null }))),
-        drawPaid()))].filter(Boolean));
+        drawPaid())),
+  ].filter(Boolean));
   updateSums();
 
   const back = id && document.getElementById(id);
@@ -509,7 +572,8 @@ async function load(first) {
   try {
     const fresh = await fetchParty();
     if (dirty || saving || reply.busy) return;
-    if (!first && fresh.version === version && fresh.role === role) return;
+    // <= : a slow refresh can arrive after a newer reply or save. Never go back in time.
+    if (!first && fresh.version <= version && fresh.role === role) return;
     take(fresh);
     if (first) editing = role === "host";
     if (first && role === "nobody" && (linked.key || linked.invite)) {

@@ -14,6 +14,10 @@ A guest list, plan and budget for one party. It runs on a Cloudflare Worker + D1
 - **Saving at the same time:** guest replies are retried, and the host's edits are merged with them.
 - **Budget:** a drink someone is bringing costs the shared budget nothing. People who can't come aren't in the split.
 
+## Pictures
+- **Poster and confetti:** original artwork made for this page.
+- **Food photos:** openly licensed, cropped square. Authors, licences and links are in `public/photos.js` and shown on the page under **Photo credits**. To add one, put a 480×480 `public/food/<dish-name>.jpg` in place and add its credit there. A dish without a photo gets a plain tile.
+
 ## Edit
 ```bash
 open "https://party.njsafaris.com/#key=$(cat ~/.config/kubeforge/party-edit-key)"

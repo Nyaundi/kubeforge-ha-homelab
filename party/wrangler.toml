@@ -1,0 +1,17 @@
+name = "party"
+account_id = "8cb5ca338b9b78f8f87c99a88b8d28a4"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "party.njsafaris.com", custom_domain = true }]
+
+[assets]
+directory = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "party"
+database_id = "256d7e98-d4d5-4e04-92a4-b5092d7bda9a"
+
+# EDIT_KEY is a secret: `wrangler secret put EDIT_KEY`. Without it the page is read-only.

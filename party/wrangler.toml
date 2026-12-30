@@ -14,4 +14,4 @@ binding = "DB"
 database_name = "party"
 database_id = "256d7e98-d4d5-4e04-92a4-b5092d7bda9a"
 
-# EDIT_KEY is a secret: `wrangler secret put EDIT_KEY`. Without it the page is read-only.
+# EDIT_KEY (host) and GUEST_KEY (invite link) are secrets set by deploy.sh. Without them the page is read-only.

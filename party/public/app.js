@@ -1,28 +1,52 @@
-// Read-only for everyone; editable once the page has been opened with #key=<edit key>.
+// The plain address is read-only. #invite=<key> lets a guest reply; #key=<key> lets the host edit.
 const app = document.getElementById("app");
 const statusEl = document.getElementById("status");
-const store = {
-  get() { try { return localStorage.getItem("party-key"); } catch { return null; } },
-  set(k) { try { k ? localStorage.setItem("party-key", k) : localStorage.removeItem("party-key"); } catch {} },
+const undoEl = document.getElementById("undo");
+const modeEl = document.getElementById("mode");
+const memory = {
+  get(k) { try { return localStorage.getItem("party-" + k); } catch { return null; } },
+  set(k, v) { try { v ? localStorage.setItem("party-" + k, v) : localStorage.removeItem("party-" + k); } catch {} },
 };
 
-let key = store.get();
-const fromLink = new URLSearchParams(location.hash.slice(1)).get("key");
-if (fromLink) {
-  key = fromLink;
-  store.set(key);
-  history.replaceState(null, "", location.pathname); // keep the key out of shared links
-}
+// Take keys out of the address bar, so sharing the page doesn't share them.
+const link = new URLSearchParams(location.hash.slice(1));
+for (const k of ["key", "invite"]) if (link.get(k)) memory.set(k, link.get(k));
+const linked = { key: link.get("key"), invite: link.get("invite") };
+if (linked.key || linked.invite) history.replaceState(null, "", location.pathname);
+const credential = () => linked.key || memory.get("key") || linked.invite || memory.get("invite") || "";
+const auth = () => (credential() ? { authorization: "Bearer " + credential() } : {});
 
-let party, version = 0, timer, saving = false, dirty = false;
+let party, base, role = "nobody", invite = "", version = -1;
+let editing = false, timer, saving = false, dirty = false, removed = null;
+// The reply form, kept outside the page so a redraw doesn't lose it.
+const reply = { who: memory.get("me") || "", other: "", note: "", bad: false, busy: false };
 
+// ---------- helpers ----------
+const copy = (o) => JSON.parse(JSON.stringify(o));
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const el = (tag, props = {}, ...kids) => {
-  const { cls, ...rest } = props;
+  const { cls, attrs, ...rest } = props;
   const n = Object.assign(document.createElement(tag), rest);
   if (cls) n.className = cls;
-  n.append(...kids.filter((k) => k != null));
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  n.append(...kids.flat().filter((k) => k != null && k !== false));
   return n;
 };
+const PATHS = {
+  yes: "M5 12.5l4.5 4.5L19 7.5", maybe: "M5 12h14", no: "M6.5 6.5l11 11M17.5 6.5l-11 11",
+  calendar: "M5 6h14v14H5zM5 10.5h14M9 3.5v4M15 3.5v4", map: "M12 21s7-6.2 7-11.5a7 7 0 1 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  wheel: "M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM2.8 11h6.9M14.3 11h6.9M12 14.5v7",
+};
+function icon(name) {
+  const ns = "http://www.w3.org/2000/svg";
+  const s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+  s.setAttribute("viewBox", "0 0 24 24");
+  s.setAttribute("class", "icon " + name);
+  s.setAttribute("aria-hidden", "true");
+  p.setAttribute("d", PATHS[name]);
+  s.append(p);
+  return s;
+}
 const ksh = (n) => "KSh " + n.toLocaleString("en-KE");
 const clock = (t) => {
   const [h, m] = t.split(":").map(Number);
@@ -30,19 +54,61 @@ const clock = (t) => {
 };
 const longDate = (d) =>
   new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+const sameName = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const RSVP = { yes: "Going", maybe: "Maybe", no: "Can't go" };
 
-const lineCost = (r) => (r.price ?? 0) * (r.qty ?? 1);
-const sums = () => {
+// "Tomorrow", "In 3 days": counted in Nairobi, wherever the phone thinks it is.
+function until() {
+  if (!party.date) return "";
+  const today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+  const days = Math.round((Date.parse(party.date) - Date.parse(today)) / 864e5);
+  if (days === 0 && party.time) {
+    const mins = Math.round((Date.parse(`${party.date}T${party.time}:00+03:00`) - Date.now()) / 6e4);
+    if (mins > 90) return `Today, in ${Math.round(mins / 60)} hours`;
+    if (mins > 0) return `Today, in ${mins} min`;
+    return "It's on now";
+  }
+  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : days > 1 ? `In ${days} days` : "It's over. Thanks for coming!";
+}
+
+// A drink someone is bringing costs the shared budget nothing.
+const lineCost = (r) => (r.by ? 0 : (r.price ?? 0) * (r.qty ?? 1));
+function sums() {
   const drinks = party.drinks.reduce((s, r) => s + lineCost(r), 0);
   const plan = party.plan.reduce((s, r) => s + (r.cost ?? 0), 0);
-  const people = party.guests.filter((g) => g.trim()).length + 1; // the host pays too
-  return { drinks, plan, total: drinks + plan, people };
-};
+  const payers = party.guests.filter((g) => g.name.trim() && g.rsvp !== "no");
+  const people = payers.length + 1; // the host pays too
+  const total = drinks + plan;
+  return {
+    drinks, plan, total, payers, people,
+    each: Math.ceil(total / people),
+    paid: party.guests.reduce((s, g) => s + (g.paid ?? 0), 0),
+  };
+}
 
-// ---------- saving ----------
-function changed() {
+// ---------- saving (host) ----------
+// Three-way merge: keep the host's edits and take in what guests changed meanwhile.
+const rowKey = (r) => (r && typeof r === "object" ? r.name || r.item || r.what : r) || "";
+function merge(was, mine, theirs) {
+  if (equal(was, mine)) return theirs;
+  if (equal(was, theirs) || was == null || theirs == null) return mine;
+  if (Array.isArray(mine)) {
+    if (mine.length >= was.length && theirs.length === was.length)
+      return mine.map((m, i) => (i < was.length ? merge(was[i], m, theirs[i]) : m));
+    const find = (rows, m) => rowKey(m) && rows.find((r) => rowKey(r) === rowKey(m));
+    return mine.map((m) => (find(was, m) && find(theirs, m) ? merge(find(was, m), m, find(theirs, m)) : m));
+  }
+  if (typeof mine === "object")
+    return Object.fromEntries(Object.keys(mine).map((k) => [k, merge(was[k], mine[k], theirs[k])]));
+  return mine;
+}
+function say(message, undo) {
+  statusEl.textContent = message;
+  undoEl.hidden = !undo;
+}
+function changed(message = "Saving…") {
   dirty = true;
-  statusEl.textContent = "Saving…";
+  say(message, removed);
   updateSums();
   clearTimeout(timer);
   timer = setTimeout(save, 600);
@@ -51,57 +117,120 @@ async function save() {
   if (saving || !dirty) return;
   saving = true;
   dirty = false;
-  let retry = 0;
+  let again = 0;
+  const sent = copy(party);
   try {
     const r = await fetch("/api/party", {
       method: "PUT",
-      headers: { authorization: "Bearer " + key, "content-type": "application/json" },
-      body: JSON.stringify({ version, data: party }),
+      headers: { ...auth(), "content-type": "application/json" },
+      body: JSON.stringify({ version, data: sent }),
     });
     if (r.ok) {
       version = (await r.json()).version;
-      statusEl.textContent = dirty ? "Saving…" : "Saved";
-      if (dirty) retry = 1;
-    } else if (r.status === 401) {
-      stopEditing();
-      alert("That edit link isn't right, so nothing was saved. Open the correct edit link to make changes.");
+      base = sent;
+      if (dirty) again = 1;
+      else say(removed ? `Removed ${removed.name}. Saved.` : "Saved", removed);
     } else if (r.status === 409) {
-      await load();
-      statusEl.textContent = "Someone else saved first. This is the latest version; add your last change again.";
+      const fresh = await fetchParty();
+      party = merge(base, party, fresh.data);
+      base = fresh.data;
+      version = fresh.version;
+      dirty = true;
+      again = 1;
+      draw();
     } else throw new Error(r.status);
   } catch {
     dirty = true;
-    retry = 4000;
-    statusEl.textContent = "Not saved. Trying again…";
+    again = 4000;
+    say("Not saved. Trying again…", removed);
   }
   saving = false;
-  if (retry) timer = setTimeout(save, retry);
+  if (again) timer = setTimeout(save, again);
 }
 addEventListener("beforeunload", (e) => { if (dirty || saving) e.preventDefault(); });
-
-function stopEditing() {
-  clearTimeout(timer);
-  key = null;
-  dirty = false;
-  store.set(null);
-  load();
-}
-document.getElementById("done").onclick = async () => {
-  if (dirty) await save();
-  if (dirty && !confirm("Your last change isn't saved yet. Stop editing anyway?")) return;
-  stopEditing();
+undoEl.onclick = () => {
+  if (!removed) return;
+  const { list, index, row } = removed;
+  party[list].splice(index, 0, row);
+  removed = null;
+  draw();
+  changed("Put back. Saving…");
+};
+modeEl.onclick = () => { editing = !editing; draw(); scrollTo(0, 0); };
+document.getElementById("share").onclick = async () => {
+  const url = `${location.origin}/#invite=${invite}`;
+  const when = party.date ? `, ${longDate(party.date)}` : "";
+  try {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches)
+      await navigator.share({ title: party.title, text: `${party.title}${when}. Tell me if you're coming:`, url });
+    else {
+      await navigator.clipboard.writeText(url);
+      say("Invite link copied. Paste it in your group chat.");
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") prompt("Copy this invite link:", url);
+  }
 };
 
+// ---------- replying (guest) ----------
+async function act(body, done) {
+  reply.busy = true;
+  reply.bad = false;
+  reply.note = "Sending…";
+  draw();
+  try {
+    const r = await fetch("/api/party", {
+      method: "POST", headers: { ...auth(), "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    const out = await r.json();
+    if (r.ok) {
+      take(out);
+      reply.note = done;
+    } else {
+      reply.bad = true;
+      reply.note = out.error;
+      if (r.status === 409) take(await fetchParty());
+    }
+  } catch {
+    reply.bad = true;
+    reply.note = "That didn't send. Check your connection and try again.";
+  }
+  reply.busy = false;
+  draw();
+  clearTimeout(noteTimer);
+  if (!reply.bad) noteTimer = setTimeout(() => { reply.note = ""; note.hidden = true; }, 6000);
+}
+let noteTimer;
+const myName = () => (reply.who === "+" ? reply.other.trim() : reply.who);
+async function answer(rsvp) {
+  const name = myName();
+  if (!name) {
+    reply.bad = true;
+    reply.note = reply.who === "+" ? "Type your name first." : "Pick your name first.";
+    draw();
+    document.getElementById(reply.who === "+" ? "other" : "who")?.focus();
+    return;
+  }
+  await act({ action: "rsvp", name, rsvp },
+    { yes: `You're in, ${name}. See you there!`, maybe: `Marked as maybe, ${name}.`, no: `Sorry you'll miss it, ${name}.` }[rsvp]);
+  const saved = party.guests.find((g) => sameName(g.name, name));
+  if (!reply.bad && saved) {
+    reply.who = saved.name;
+    reply.other = "";
+    memory.set("me", saved.name);
+    draw();
+  }
+}
+
 // ---------- drawing ----------
-// An input while editing, plain text otherwise.
-function field(obj, prop, { label, type = "text", cls = "", show, max = 80, hint = "" }) {
-  if (!key) return el("span", { cls }, show ?? obj[prop] ?? "");
+// An input with a visible label while editing, plain text otherwise.
+function field(obj, prop, { id, label, type = "text", cls = "", show, max = 80, hideLabel, hint = "" }) {
+  if (!editing) return el("span", { cls }, show ?? obj[prop] ?? "");
   const number = type === "number";
   const input = el("input", {
-    type: number ? "text" : type, value: obj[prop] ?? "", cls, maxLength: number ? 9 : max, placeholder: hint,
+    id: "f-" + id, type: number ? "text" : type, value: obj[prop] ?? "", cls, maxLength: number ? 9 : max, placeholder: hint, autocomplete: "off",
   });
   if (number) input.inputMode = "numeric";
-  input.setAttribute("aria-label", label);
   input.oninput = () => {
     if (number) {
       const digits = input.value.replace(/\D/g, "");
@@ -110,134 +239,277 @@ function field(obj, prop, { label, type = "text", cls = "", show, max = 80, hint
     } else obj[prop] = input.value;
     changed();
   };
-  return input;
+  return el("label", { cls: "f" }, el("span", { cls: hideLabel ? "sr" : "", textContent: label }), input);
 }
-const removeButton = (rows, i, name) => {
-  const b = el("button", { type: "button", cls: "x", textContent: "×", onclick: () => { rows.splice(i, 1); changed(); draw(); } });
-  b.setAttribute("aria-label", "Remove " + name);
-  return b;
-};
-const addButton = (label, rows, blank, listId) =>
+function choice(obj, prop, { id, label, options, hideLabel }) {
+  const s = el("select", { id: "f-" + id }, options.map(([v, t]) => el("option", { value: v, textContent: t })));
+  s.value = obj[prop];
+  s.onchange = () => { obj[prop] = s.value; changed(); draw(); };
+  return el("label", { cls: "f" }, el("span", { cls: hideLabel ? "sr" : "", textContent: label }), s);
+}
+const removeButton = (list, index, name) =>
+  el("button", {
+    type: "button", cls: "x", attrs: { "aria-label": "Remove " + name },
+    onclick: () => {
+      const [row] = party[list].splice(index, 1);
+      removed = { list, index, row, name };
+      draw(); // first: changed() reads the rows on screen
+      changed(`Removed ${name}.`);
+      undoEl.focus();
+    },
+  }, icon("no"));
+const addButton = (label, list, blank) =>
   el("button", {
     type: "button", cls: "add", textContent: label,
     onclick: () => {
-      rows.push(blank());
-      changed();
+      party[list].push(blank());
       draw();
-      document.querySelector(`#${listId} > :last-child input`)?.focus();
+      changed();
+      document.querySelector(`#${list} > :last-child input`)?.focus();
     },
   });
 
-function wheel() {
-  const t = document.createElement("template");
-  t.innerHTML = '<svg class="wheel" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true"><circle cx="28" cy="28" r="23"/><circle cx="28" cy="28" r="6"/><path d="M5 25h17M34 25h17M28 34v17"/></svg>';
-  return t.content;
+function drawWhen() {
+  const soon = until();
+  return el("div", { cls: "when" },
+    soon && el("p", { cls: "soon", textContent: soon }),
+    el("div", { cls: "facts-row" },
+      field(party, "date", { id: "date", label: "Date", type: "date", show: party.date ? longDate(party.date) : "Date to be set" }),
+      field(party, "time", { id: "time", label: "Start time", type: "time", show: party.time ? clock(party.time) : "Time to be set" }),
+      editing
+        ? field(party, "place", { id: "place", label: "Place (only people with the invite link see this)", max: 120 })
+        : el("span", {}, party.place || (role === "nobody" ? "Place is on your invite link" : "Place to be set"))),
+    !editing && el("div", { cls: "links" },
+      party.date && el("a", { cls: "btn quiet-btn", href: "/party.ics" }, icon("calendar"), "Add to calendar"),
+      party.place && el("a", {
+        cls: "btn quiet-btn", target: "_blank", rel: "noreferrer",
+        href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(party.place),
+      }, icon("map"), "Directions")));
+}
+
+function drawReply() {
+  if (editing) return null;
+  if (role === "nobody")
+    return el("section", { cls: "reply" },
+      el("h2", { textContent: "Are you coming?" }),
+      el("p", { textContent: "Open the invite link from the group chat to reply and see the place." }));
+
+  const named = party.guests.filter((g) => g.name);
+  if (reply.who && reply.who !== "+" && !named.some((g) => g.name === reply.who)) reply.who = "";
+  const mine = named.find((g) => g.name === reply.who);
+  const who = el("select", { id: "who" },
+    el("option", { value: "", textContent: "Pick your name" }),
+    named.map((g) => el("option", { value: g.name, textContent: g.name })),
+    party.guests.some((g) => !g.name) ? el("option", { value: "+", textContent: "I'm not on the list" }) : null);
+  who.value = reply.who;
+  who.onchange = () => {
+    reply.who = who.value;
+    reply.note = "";
+    reply.bad = false;
+    memory.set("me", who.value === "+" ? "" : who.value);
+    draw();
+    if (who.value === "+") document.getElementById("other").focus();
+  };
+  const other = el("input", { id: "other", value: reply.other, maxLength: 40, autocomplete: "given-name" });
+  other.oninput = () => { reply.other = other.value; };
+
+  return el("section", { cls: "reply" },
+    el("h2", { textContent: "Are you coming?" }),
+    el("div", { cls: "who" },
+      el("label", { cls: "f" }, el("span", { textContent: "Your name" }), who),
+      reply.who === "+" ? el("label", { cls: "f" }, el("span", { textContent: "Type your name" }), other) : null),
+    el("div", { cls: "answers", attrs: { role: "group", "aria-label": "Your answer" } },
+      Object.entries(RSVP).map(([v, t]) =>
+        el("button", {
+          type: "button", id: "a-" + v, cls: "answer", disabled: reply.busy, onclick: () => answer(v),
+          attrs: { "aria-pressed": String(mine?.rsvp === v) },
+        }, icon(v), t))));
 }
 
 function drawBus() {
-  const seats = el("ul", { cls: "seats", id: "guests" }, ...party.guests.map((g, i) =>
-    el("li", { cls: g || key ? "seat" : "seat open" },
-      field(party.guests, i, { label: `Guest ${i + 1}`, show: g || "Open spot", hint: "Open", max: 40 }))));
+  const seat = (g, i) => {
+    if (editing) return el("li", { cls: "seat" },
+      field(g, "name", { id: `g${i}-name`, label: `Guest ${i + 1}`, hideLabel: true, hint: "Open", max: 40 }),
+      choice(g, "rsvp", { id: `g${i}-rsvp`, label: `Guest ${i + 1}'s answer`, hideLabel: true, options: [["", "No reply"], ...Object.entries(RSVP)] }));
+    if (!g.name) return el("li", { cls: "seat open" }, "Open spot");
+    return el("li", { cls: "seat " + (g.rsvp || "waiting") }, el("span", { textContent: g.name }),
+      el("span", { cls: "state" }, g.rsvp ? icon(g.rsvp) : null, RSVP[g.rsvp] || "No reply"));
+  };
   return el("section", { cls: "bus" },
-    el("header", {}, el("div", {}, el("h2", { textContent: "Who's coming" }), el("p", { id: "spots" })),
-      el("div", { cls: "seat host" }, wheel(),
-        field(party, "host", { label: "Host's name", show: party.host || "Host", hint: "Host", max: 40 }))),
-    seats,
-    key ? addButton("Add a spot", party.guests, () => "", "guests") : null);
+    el("header", {},
+      el("div", {}, el("h2", { textContent: "Who's coming" }), el("p", { id: "spots" })),
+      el("div", { cls: "seat host" }, icon("wheel"),
+        field(party, "host", { id: "host", label: "Host's name", hideLabel: true, show: party.host || "Host", hint: "Host", max: 40 }))),
+    el("ul", { cls: "seats", id: "guests" }, party.guests.map(seat)),
+    editing && addButton("Add a spot", "guests", () => ({ name: "", rsvp: "", paid: null })));
 }
 
 function drinkRow(r, i) {
-  const line = el("span", { cls: "num" });
-  line.dataset.line = i;
-  if (key) return el("li", { cls: "row drinks" },
-    field(r, "item", { label: "Drink", hint: "Drink" }),
-    field(r, "qty", { label: "How many", type: "number", cls: "num", hint: "Qty" }),
-    field(r, "price", { label: "Price each in shillings", type: "number", cls: "num", hint: "Price" }),
-    line, removeButton(party.drinks, i, r.item || "this drink"));
-  const detail = r.qty != null && r.price != null ? `${r.qty} × ${r.price.toLocaleString("en-KE")}` : r.qty != null ? `× ${r.qty}` : "";
-  return el("li", { cls: "row drinks" }, el("span", {}, r.item || "Unnamed drink"), el("span", { cls: "quiet" }, detail), line);
+  const line = el("span", { cls: "num", attrs: { "data-line": i } });
+  if (editing) {
+    const names = party.guests.map((g) => g.name).filter(Boolean);
+    if (r.by && !names.includes(r.by)) names.push(r.by);
+    return el("li", { cls: "row drinks" },
+      field(r, "item", { id: `d${i}-item`, label: "Drink" }),
+      field(r, "qty", { id: `d${i}-qty`, label: "How many", type: "number", cls: "num" }),
+      field(r, "price", { id: `d${i}-price`, label: "Price each", type: "number", cls: "num" }),
+      choice(r, "by", { id: `d${i}-by`, label: "Who gets it", options: [["", "Budget"], ...names.map((n) => [n, n])] }),
+      line, removeButton("drinks", i, r.item || "this drink"));
+  }
+  const me = party.guests.find((g) => g.name && g.name === reply.who && g.rsvp && g.rsvp !== "no");
+  const mine = me && sameName(r.by, me.name);
+  const bits = [];
+  if (r.qty != null) bits.push(r.price != null && !r.by ? `${r.qty} × ${r.price.toLocaleString("en-KE")}` : `× ${r.qty}`);
+  if (r.by) bits.push(mine ? "You've got this" : `${r.by} has this`);
+  return el("li", { cls: "row drinks" },
+    el("span", { cls: "item" }, el("span", { textContent: r.item || "Unnamed drink" }), el("span", { cls: "quiet", textContent: bits.join(" · ") })),
+    role !== "nobody" && me && (!r.by || mine)
+      ? el("button", {
+        type: "button", id: `b-${i}`, cls: "bring", disabled: reply.busy, textContent: mine ? "Can't bring it" : "I'll bring it",
+        attrs: { "aria-label": (mine ? "I can't bring " : "I'll bring ") + r.item },
+        onclick: () => act({ action: "bring", name: me.name, index: i, item: r.item, on: !mine },
+          mine ? `${r.item} is back on the shared budget.` : `Thanks! You're bringing ${r.item}.`),
+      })
+      : el("span"),
+    line);
 }
-function planRow(r, i) {
-  const cost = field(r, "cost", {
-    label: "Cost in shillings", type: "number", cls: r.cost == null && !key ? "num quiet" : "num", hint: "Cost",
+const planRow = (r, i) => el("li", { cls: "row plan" },
+  field(r, "time", { id: `p${i}-time`, label: "Time", type: "time", show: r.time ? clock(r.time) : "", cls: "quiet" }),
+  field(r, "what", { id: `p${i}-what`, label: "What's happening", max: 160, show: r.what || "To be decided" }),
+  field(r, "cost", {
+    id: `p${i}-cost`, label: "Cost", type: "number", cls: r.cost == null && !editing ? "num quiet" : "num",
     show: r.cost == null ? "No cost yet" : ksh(r.cost),
-  });
-  return el("li", { cls: "row plan" },
-    field(r, "time", { label: "Time", type: "time", show: r.time ? clock(r.time) : "", cls: "quiet" }),
-    field(r, "what", { label: "What's happening", hint: "What's happening", max: 160, show: r.what || "To be decided" }),
-    cost, key ? removeButton(party.plan, i, r.what || "this step") : null);
-}
-function block(title, id, rows, empty, button) {
-  return el("section", { cls: "block" },
-    el("header", {}, el("h2", { textContent: title }), el("output", { id: id + "-sum" })),
-    rows.length ? el("ul", { cls: "rows", id }, ...rows) : el("p", { cls: "empty", textContent: empty }), button);
+  }),
+  editing && removeButton("plan", i, r.what || "this step"));
+
+const block = (title, id, rows, empty, extra) => el("section", { cls: "block" },
+  el("header", {}, el("h2", { textContent: title }), el("span", { cls: "sub", id: id + "-sum" })),
+  rows.length ? el("ul", { cls: "rows", id }, rows) : el("p", { cls: "empty", textContent: empty }), extra);
+
+function drawPaid() {
+  if (role === "nobody") return null;
+  const rows = party.guests.map((g, i) => !g.name || (g.rsvp === "no" && !g.paid) ? null :
+    el("li", { cls: "row paid" }, el("span", { textContent: g.name }), el("span", { cls: "quiet", attrs: { "data-owes": i } }),
+      field(g, "paid", { id: `g${i}-paid`, label: `Paid by ${g.name}`, hideLabel: true, type: "number", cls: "num", show: g.paid ? ksh(g.paid) : ksh(0) })))
+    .filter(Boolean);
+  const payTo = editing
+    ? field(party, "payTo", { id: "payTo", label: "Send money to (only people with the invite link see this)" })
+    : party.payTo ? el("p", { cls: "pay-to" }, "Send your share to ", el("strong", { textContent: party.payTo })) : null;
+  return block("Who's paid", "paid", rows, "Nobody to collect from yet.", payTo);
 }
 
 function draw() {
-  document.body.classList.toggle("editing", !!key);
-  document.getElementById("bar").hidden = !key;
+  const active = document.activeElement, id = app.contains(active) && active.id;
+  let caret = null;
+  try { caret = id ? [active.selectionStart, active.selectionEnd] : null; } catch {}
+
+  document.body.classList.toggle("editing", editing);
+  document.getElementById("bar").hidden = role !== "host";
+  document.getElementById("share").hidden = !invite;
+  modeEl.textContent = editing ? "See it as a guest" : "Edit";
   document.title = party.title;
-  app.replaceChildren(
-    el("header", {},
-      el("h1", {}, field(party, "title", { label: "Party name", max: 60 })),
-      el("div", { cls: "when" },
-        field(party, "date", { label: "Date", type: "date", show: party.date ? longDate(party.date) : "Date to be set" }),
-        field(party, "time", { label: "Start time", type: "time", show: party.time ? clock(party.time) : "Time to be set" }),
-        field(party, "place", { label: "Place", cls: "place", hint: "Where is it?", max: 120, show: party.place || "Place to be set" }))),
+  // The reply note is one lasting live region, so screen readers hear it change.
+  note.textContent = reply.note;
+  note.className = "note" + (reply.bad ? " bad" : "");
+  note.hidden = !reply.note || editing;
+
+  app.replaceChildren(...[
+    el("header", { cls: "top" },
+      el("div", {},
+        el("h1", {}, field(party, "title", { id: "title", label: "Party name", hideLabel: true, max: 60 })),
+        drawWhen()),
+      drawReply()),
     el("div", { cls: "cols" },
       drawBus(),
-      el("section", { cls: "money" },
-        el("div", { cls: "total" },
-          el("div", {}, el("h2", { textContent: "Budget" }), el("p", { cls: "sum", id: "total" })),
-          el("dl", { cls: "facts" },
-            el("dt", { textContent: "Limit" }),
-            el("dd", {}, field(party, "budget", { label: "Budget limit in shillings", type: "number", cls: "num", hint: "Not set", show: party.budget == null ? "Not set" : ksh(party.budget) })),
-            el("dt", { id: "left-label" }), el("dd", { id: "left" }),
-            el("dt", { id: "each-label" }), el("dd", { id: "each" }))),
+      el("div", { cls: "money" },
+        el("section", { cls: "total" },
+          el("div", {}, el("h2", { textContent: "Budget" }), el("p", { cls: "sum", id: "total" }), el("p", { id: "each" })),
+          el("div", { cls: "limit" },
+            editing ? field(party, "budget", { id: "budget", label: "Limit", type: "number", cls: "num" }) : null,
+            el("div", { cls: "meter", id: "meter", attrs: { "aria-hidden": "true" } }, el("span")),
+            el("p", { id: "left" }))),
         block("Drinks", "drinks", party.drinks.map(drinkRow), "No drinks on the list yet.",
-          key ? addButton("Add a drink", party.drinks, () => ({ item: "", qty: null, price: null }), "drinks") : null),
-        block("The plan", "plan", party.plan.map(planRow), key ? "Add each part of the night, with a time and a cost." : "The plan is still being written.",
-          key ? addButton("Add to the plan", party.plan, () => ({ time: "", what: "", cost: null }), "plan") : null))));
+          editing && addButton("Add a drink", "drinks", () => ({ item: "", qty: null, price: null, by: "" }))),
+        block("The plan", "plan", party.plan.map(planRow), editing ? "Add each part of the night, with a time and a cost." : "The plan is still being written.",
+          editing && addButton("Add to the plan", "plan", () => ({ time: "", what: "", cost: null }))),
+        drawPaid()))].filter(Boolean));
   updateSums();
+
+  const back = id && document.getElementById(id);
+  if (back) {
+    back.focus({ preventScroll: true });
+    try { if (caret && caret[0] != null) back.setSelectionRange(...caret); } catch {}
+  }
 }
 
 // Everything that depends on other fields, so typing never redraws the input you're in.
 function updateSums() {
   const s = sums();
-  const set = (id, t) => (document.getElementById(id).textContent = t);
+  const set = (id, t) => { const n = document.getElementById(id); if (n) n.textContent = t; };
   set("total", ksh(s.total));
+  set("each", s.total ? `${ksh(s.each)} each, split ${s.people} ways` : "Add prices to see each person's share");
+  if (!editing && !s.total) set("each", "No prices yet");
   set("drinks-sum", ksh(s.drinks));
   set("plan-sum", ksh(s.plan));
-  set("each-label", `Each, split ${s.people} ways`);
-  set("each", ksh(Math.ceil(s.total / s.people)));
-  const left = party.budget == null ? null : party.budget - s.total;
-  set("left-label", left == null ? "" : left < 0 ? "Over by" : "Left");
-  set("left", left == null ? "" : ksh(Math.abs(left)));
-  document.getElementById("left").classList.toggle("over", left < 0);
-  const named = s.people - 1, open = party.guests.length - named;
-  set("spots", `${named} ${named === 1 ? "friend" : "friends"}, ${open} ${open === 1 ? "spot" : "spots"} open`);
+  set("paid-sum", ksh(s.paid));
+
+  const limit = party.budget, over = limit != null && s.total > limit;
+  set("left", limit == null ? "No limit set" : over ? `${ksh(s.total - limit)} over the ${ksh(limit)} limit` : `${ksh(limit - s.total)} left of ${ksh(limit)}`);
+  document.getElementById("left").classList.toggle("over", over);
+  const meter = document.getElementById("meter");
+  meter.hidden = !limit;
+  meter.classList.toggle("over", over);
+  meter.firstChild.style.width = limit ? Math.min(100, (s.total / limit) * 100) + "%" : "0";
+
+  const named = party.guests.filter((g) => g.name.trim());
+  const count = (v) => named.filter((g) => g.rsvp === v).length;
+  const open = party.guests.length - named.length;
+  set("spots", [
+    `${count("yes")} going`, count("maybe") && `${count("maybe")} maybe`, count("") && `${count("")} to reply`,
+    open ? `${open} ${open === 1 ? "spot" : "spots"} open` : "no spots left"].filter(Boolean).join(", "));
+
   document.querySelectorAll("[data-line]").forEach((n) => {
     const r = party.drinks[n.dataset.line];
-    n.textContent = r.price == null ? (key ? "" : "No price yet") : ksh(lineCost(r));
-    n.classList.toggle("quiet", r.price == null);
+    n.textContent = r.by ? "Covered" : r.price == null ? (editing ? "" : "No price yet") : ksh(lineCost(r));
+    n.classList.toggle("quiet", !!r.by || r.price == null);
+  });
+  document.querySelectorAll("[data-owes]").forEach((n) => {
+    const g = party.guests[n.dataset.owes], owes = (g.rsvp === "no" ? 0 : s.each) - (g.paid ?? 0);
+    n.textContent = !s.total && !g.paid ? "" : owes > 0 ? `${ksh(owes)} to go` : owes < 0 ? `${ksh(-owes)} extra` : "Paid up";
   });
 }
 
-async function load() {
+// ---------- loading ----------
+async function fetchParty() {
+  const r = await fetch("/api/party", { headers: auth() });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function take(fresh) {
+  party = fresh.data;
+  base = copy(fresh.data);
+  version = fresh.version;
+  role = fresh.role;
+  invite = fresh.invite || "";
+}
+async function load(first) {
   try {
-    const r = await fetch("/api/party");
-    if (!r.ok) throw new Error(r.status);
-    const fresh = await r.json();
-    if (dirty) return;
-    party = fresh.data;
-    version = fresh.version;
+    const fresh = await fetchParty();
+    if (dirty || saving || reply.busy) return;
+    if (!first && fresh.version === version && fresh.role === role) return;
+    take(fresh);
+    if (first) editing = role === "host";
+    if (first && role === "nobody" && (linked.key || linked.invite)) {
+      reply.bad = true;
+      reply.note = "That link isn't right, so this is the public page. Ask the host for a new one.";
+    }
     draw();
   } catch {
     if (!party) app.replaceChildren(el("p", { cls: "loading", textContent: "The party didn't load. Check your connection and refresh the page." }));
   }
 }
-load();
-// Viewers pick up the host's changes without refreshing.
-const refresh = () => { if (!key && !document.hidden) load(); };
-setInterval(refresh, 30_000);
+const note = document.getElementById("note");
+load(true);
+const refresh = () => { if (party && !document.hidden) load(); };
+setInterval(refresh, 20_000);
 document.addEventListener("visibilitychange", refresh);

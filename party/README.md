@@ -2,10 +2,17 @@
 
 A guest list, plan and budget for one party. It runs on a Cloudflare Worker + D1, so it stays up when the homelab doesn't.
 
-- **Reading:** anyone with the address. The page asks search engines not to index it.
-- **Editing:** open the page once with `#key=<edit key>`. The browser remembers the key until you press **Stop editing**.
+| Who | How they get in | What they can do |
+|---|---|---|
+| Anyone | The plain address | See names, replies, the plan and prices. Not the place or payments |
+| Guest | The invite link, `#invite=<guest key>` | Also see the place and payments, reply, and offer to bring a drink |
+| Host | The edit link, `#key=<edit key>` | Change everything, and share the invite link |
+
+- **Keys:** the browser remembers the key and takes it out of the address bar. Search engines are asked not to index the page.
+- **One invite link for everyone:** a guest can answer for another guest. Fine for friends, not for strangers.
 - **Data:** names and prices are in D1, not in this repository.
-- **Two editors at once:** the second save is refused and the page loads the latest version.
+- **Saving at the same time:** guest replies are retried, and the host's edits are merged with them.
+- **Budget:** a drink someone is bringing costs the shared budget nothing. People who can't come aren't in the split.
 
 ## Edit
 ```bash
@@ -18,7 +25,7 @@ open "https://party.njsafaris.com/#key=$(cat ~/.config/kubeforge/party-edit-key)
 ```
 
 ## Local
-Put `EDIT_KEY=local-test-key` in `.dev.vars` (git-ignored), then `npx wrangler@4 d1 execute party --local --file schema.sql && npx wrangler@4 dev --local`.
+Put `EDIT_KEY=local-test-key` and `GUEST_KEY=local-guest-key` on separate lines in `.dev.vars` (git-ignored), then `npx wrangler@4 d1 execute party --local --file schema.sql && npx wrangler@4 dev --local`.
 
 ## Remove
 `npx wrangler@4 delete` removes the site and its address. `npx wrangler@4 d1 delete party` removes the guest list and budget for good.

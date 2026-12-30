@@ -16,10 +16,13 @@
 </head>
 <body>
 <div id="bar" class="bar" hidden>
-  <span>You're editing. Changes save as you type.</span>
-  <span id="status" role="status"></span>
-  <button id="done" type="button">Stop editing</button>
+  <span id="status" role="status">Changes save as you type.</span>
+  <button id="undo" type="button" hidden>Undo</button>
+  <span class="push"></span>
+  <button id="share" type="button">Share invite link</button>
+  <button id="mode" type="button">See it as a guest</button>
 </div>
+<p id="note" class="note" role="status" hidden></p>
 <main id="app"><p class="loading">Loading the party…</p></main>
 <noscript><p class="loading">This page needs JavaScript to show the party.</p></noscript>
 </body>

@@ -441,7 +441,7 @@ function celebrate() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const from = document.getElementById("a-yes")?.getBoundingClientRect();
   if (!from) return;
-  const colours = ["#ff7a45", "#ff4fa3", "#7b6cff", "#2fb8ff", "#ffc53d", "#38c98b"];
+  const colours = ["#ffc822", "#ff7fb0", "#12b5a0", "#fff2d9", "#1d0d1f"];
   for (let i = 0; i < 44; i++) {
     const bit = el("span", { cls: "bit", attrs: { "aria-hidden": "true" } });
     bit.style.left = from.left + from.width / 2 + "px";

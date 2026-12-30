@@ -344,6 +344,19 @@ function drawBus() {
     editing && addButton("Add a spot", "guests", () => ({ name: "", rsvp: "", paid: null })));
 }
 
+function drawHost() {
+  if (editing) {
+    const box = el("textarea", { id: "f-about", rows: 6, maxLength: 400, value: party.about || "" });
+    box.oninput = () => { party.about = box.value; changed(); };
+    return el("section", { cls: "about" }, el("h2", { textContent: "Your host" }),
+      el("label", { cls: "f" }, el("span", { textContent: "A few words about you" }), box));
+  }
+  if (!party.about) return null;
+  return el("section", { cls: "about" },
+    el("h2", { textContent: party.host ? `Meet ${party.host}` : "Your host" }),
+    el("p", { textContent: party.about }));
+}
+
 function drinkRow(r, i) {
   const line = el("span", { cls: "num", attrs: { "data-line": i } });
   if (editing) {
@@ -420,7 +433,7 @@ function draw() {
         drawWhen()),
       drawReply()),
     el("div", { cls: "cols" },
-      drawBus(),
+      el("div", { cls: "side" }, drawBus(), drawHost()),
       el("div", { cls: "money" },
         el("section", { cls: "total" },
           el("div", {}, el("h2", { textContent: "Budget" }), el("p", { cls: "sum", id: "total" }), el("p", { id: "each" })),

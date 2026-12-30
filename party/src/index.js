@@ -32,6 +32,7 @@ function clean(d) {
   return {
     title: text(d.title, 60) || "The party",
     host: text(d.host, 40),
+    about: text(d.about, 400),
     date: /^\d{4}-\d{2}-\d{2}$/.test(d.date) && !isNaN(new Date(d.date)) ? d.date : "",
     time: clock(d.time),
     place: text(d.place, 120),

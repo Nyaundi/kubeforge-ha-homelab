@@ -95,6 +95,8 @@ spec:
                 - sh
                 - -ec
                 - |
+                  # A new pod is blocked for a second or two, until kube-router applies the network policy to it.
+                  for i in $(seq 60); do pg_isready -q && break; sleep 1; done
                   pg_dumpall --roles-only --no-role-passwords --file=/data/roles.sql
                   pg_dump --format=custom --compress=0 --file=/data/sparkyfitness.dump
               env:

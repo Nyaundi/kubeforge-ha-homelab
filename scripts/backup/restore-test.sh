@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 APPS=("$@"); [ $# -gt 0 ] || APPS=(fare-check miniflux wallabag sparkyfitness linkding n8n media immich)
 work=$(mktemp -d "${TMPDIR:-/tmp}/restore-test.XXXXXX")
-trap 'docker ps -aq --filter "label=restore-test=$$" | xargs docker rm -f >/dev/null 2>&1; rm -rf "$work"' EXIT
+trap 'docker ps -aq --filter "label=restore-test=$$" | xargs docker rm -fv >/dev/null 2>&1; rm -rf "$work"' EXIT
 
 restore() { # app, extra restic args...
   local app=$1; shift
@@ -25,12 +25,16 @@ postgres() { # name, image, user, database
 }
 
 counts() { # container, user, database
-  docker exec "$1" psql -XqAt -U "$2" -d "$3" -c analyze -c \
-    "select count(*)||' tables, '||coalesce(sum(n_live_tup),0)||' rows' from pg_stat_user_tables"
+  local out
+  out=$(docker exec "$1" psql -XqAt -v ON_ERROR_STOP=1 -U "$2" -d "$3" -c analyze -c \
+    "select count(*)||' tables, '||coalesce(sum(n_live_tup),0)||' rows' from pg_stat_user_tables") || return 1
+  case $out in "0 tables"*) echo "the restored database is empty" >&2; return 1 ;; esac
+  echo "$out"
 }
 
+# Run each command that can fail on its own line. Inside echo "$(...)" a failure is ignored.
 check_app() {
-  local app=$1 name="restore-test-$$-$1" dir="$work/$1/data"
+  local app=$1 name="restore-test-$$-$1" dir="$work/$1/data" rows errors
   case $app in
     fare-check | miniflux | wallabag | sparkyfitness)
       restore "$app"
@@ -38,19 +42,25 @@ check_app() {
       [ "$app" = sparkyfitness ] && image=postgres:18.3-alpine user=sparky
       postgres "$name" "$image" "$user" restored
       if [ -f "$dir/roles.sql" ]; then   # "sparky" itself exists already, so one error is expected
-        docker exec -i "$name" psql -Xq -U "$user" -d restored < "$dir/roles.sql" 2>&1 | grep -v 'role "sparky" already exists' || true
+        errors=$(docker exec -i "$name" psql -Xq -U "$user" -d restored < "$dir/roles.sql" 2>&1 | grep -v 'role "sparky" already exists' || true)
+        [ -z "$errors" ] || { echo "$errors" >&2; return 1; }
       fi
       local owner=(--no-owner --no-acl); [ "$app" = sparkyfitness ] && owner=()
       docker exec -i "$name" pg_restore --exit-on-error ${owner[@]+"${owner[@]}"} -U "$user" -d restored < "$dir/$app.dump"
-      echo "$(counts "$name" "$user" restored), $(find "$dir" -type f | wc -l | tr -d ' ') files" ;;
-    immich)   # the photos are too big to fetch every time: load the newest database dump and one photo folder
-      local dump
-      dump=$(scripts/backup/restic.sh ls latest --host immich /data/photos/backups | grep 'sql.gz$' | sort | tail -1)
+      rows=$(counts "$name" "$user" restored)
+      echo "$rows, $(find "$dir" -type f | wc -l | tr -d ' ') files" ;;
+    immich)   # the photos are too big to fetch every time: load the newest database dump and count the photos
+      local dump photos
+      dump=$(scripts/backup/restic.sh ls latest --host immich /data/photos/backups | grep 'sql.gz$' | sort | tail -1) || true
       [ -n "$dump" ] || { echo "no database dump in the backup" >&2; return 1; }
+      photos=$(scripts/backup/restic.sh ls latest --host immich --recursive /data/photos/library | grep -c '\.[A-Za-z0-9]*$')
       restore immich --include "$dump"
-      postgres "$name" ghcr.io/immich-app/postgres:19-vectorchord1.5.0 postgres postgres
-      gunzip -c "$work/immich$dump" | docker exec -i "$name" psql -Xq -v ON_ERROR_STOP=0 -U postgres -d postgres >/dev/null 2>"$work/immich.err" || true
-      echo "$(counts "$name" postgres immich) from $(basename "$dump"), $(grep -c ERROR "$work/immich.err" || true) SQL errors, $(scripts/backup/restic.sh ls latest --host immich --recursive /data/photos/library | grep -c '\.[A-Za-z0-9]*$') files in library" ;;
+      # The dump makes everything owned by "immich" and does not create that user or the database.
+      postgres "$name" ghcr.io/immich-app/postgres:19-vectorchord1.5.0 immich immich
+      gunzip -c "$work/immich$dump" | docker exec -i "$name" psql -Xq -v ON_ERROR_STOP=1 --single-transaction -U immich -d immich >/dev/null 2>"$work/immich.err" ||
+        { grep -m 3 -E 'ERROR|FATAL|error:' "$work/immich.err" >&2; echo "the database dump did not load" >&2; return 1; }
+      rows=$(counts "$name" immich immich)
+      echo "$rows from $(basename "$dump"), $photos files listed in library" ;;
     linkding | n8n | media)
       local args=(); [ "$app" = media ] && args=(--include /data/jellyfin --include /data/navidrome)
       restore "$app" ${args[@]+"${args[@]}"}

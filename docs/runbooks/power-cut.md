@@ -68,10 +68,35 @@ kubectl delete pod -n fare-check <stuck-pod> --force --grace-period=0
 
 Never do this if the node might still be running. Two copies could then use the same data.
 
+## A node is back, but its disks won't attach
+
+Symptom: every node is `Ready`, but a database stays at 1/2 and its second pod is stuck in `Init`. Events say `FailedAttachVolume`. `kubectl get nodes` shows `SchedulingDisabled` on one node.
+
+Cause: that node is cordoned. Longhorn runs a pod called the instance manager on each node, which serves the disks stored there. Longhorn 1.13.1 does not start that pod again on a cordoned node. So a cordon does no harm to the disks until the node restarts, and then they stay offline.
+
+Check, with the name of the cordoned node:
+
+```bash
+kubectl -n longhorn-system get instancemanagers.longhorn.io -o json | jq -r '.items[] | select(.spec.nodeID=="k3s-1") | .status.currentState, (.status.conditions[] | select(.type=="NodeReady") | .message)'
+```
+
+`error` and `Instance manager node k3s-1 is unschedulable` confirm it. Fix:
+
+```bash
+kubectl uncordon k3s-1
+```
+
+Then run `scripts/check.sh`. Volumes that lost a copy rebuild by themselves.
+
+**Cordon a node only while you work on it, and uncordon it the same day.** For a node you don't trust, a cordon is the wrong tool: the disks on it go offline at its next restart, and nothing sends an alert.
+
+This happened from 28 to 30 December 2026. An AI agent cordoned k3s-1 after it lost power, and it then restarted several times. FareCheck, Miniflux and Wallabag ran on one database copy for 45 hours.
+
 ## What has been tested
 
 - Hibernate and wake, on a throwaway cluster on 25 December 2026: stopped in 65 s, 2/2 again in 46 s, data intact.
 - The stuck state, reproduced on the same cluster. Releasing the stuck pod brought the database back in 44 s.
-- Not tested: the force delete against a real dead node, and the full shutdown of all three nodes.
+- Uncordoning, on 30 December 2026: the instance manager was running within 13 s, all three databases were 2/2 again in under 2 minutes, and the last volume (photos) was rebuilt in about 7 minutes.
+- Not tested: the force delete against a real dead node, and the full shutdown of all three nodes. Nor whether an uncordoned k3s-1 recovers its disks after a real power loss.
 
 Background: [PIR 2026-12-25](../incidents/2026-12-25-two-power-cuts-database-stall.md).

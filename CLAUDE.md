@@ -6,7 +6,9 @@ A 3-node Kubernetes homelab in Nairobi that serves public sites. **This reposito
 
 - Always `export KUBECONFIG=~/.kube/kubeforge.yaml`. The default kubectl context is a different cluster: never use it.
 - Before any write, confirm the server is `https://192.168.1.10:6443`.
+- Don't leave a node cordoned. After its next restart, Longhorn won't serve the disks on it until it is uncordoned. See [the power-cut runbook](docs/runbooks/power-cut.md#a-node-is-back-but-its-disks-wont-attach).
 - `sudo`, passwords, account creation and billing are the owner's to do.
+- `.claude/hooks/guard.py` blocks `kubectl` and `helm` without the homelab kubeconfig, pushes to `main`, and printing `~/.config/kubeforge/*`. It reads commands as text, so it misses some cases, such as commands inside scripts. The rules here still apply. If it blocks something it shouldn't, fix the hook and add a test. Don't work around it.
 
 ## Check your work
 
@@ -25,7 +27,7 @@ A 3-node Kubernetes homelab in Nairobi that serves public sites. **This reposito
 ## Principles
 
 1. **Assume the power will fail.** It is the most common cause of outages here. Ask of every change: does it recover with one node still off, and with nobody awake?
-2. **Look for controllers that wait.** A pod on a dead node stays `Terminating`, and anything waiting for it stalls. This has caused two kinds of outage.
+2. **Look for controllers that wait.** A pod on a dead node stays `Terminating`, and anything waiting for it stalls. This has caused two kinds of outage. A cordoned node is a third case: Longhorn waits for it to be uncordoned.
 3. **Detect from outside.** Monitoring inside the house goes down with the house.
 4. **Evidence over memory.** Incident reports cite logs or probes, and list what is not known.
 5. **Record decisions.** ADRs go in `docs/decisions`, incidents in `docs/incidents`, procedures in `docs/runbooks`.

@@ -6,3 +6,8 @@ id_*
 *.key
 .DS_Store
 practice/
+# Private notes and worktrees live in .claude. Only the shared agent settings are public.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+__pycache__/

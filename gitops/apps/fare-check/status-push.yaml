@@ -10,23 +10,28 @@ data:
   push.py: |
     import json, math, os, urllib.parse, urllib.request
     PROM = os.environ["PROM_URL"]
-    def q(expr):
+    def series(expr):
         url = PROM + "/api/v1/query?" + urllib.parse.urlencode({"query": expr})
         with urllib.request.urlopen(url, timeout=10) as r:
-            res = json.load(r)["data"]["result"]
+            return json.load(r)["data"]["result"]
+    def q(expr):
+        res = series(expr)
         if not res:
             return None
         v = float(res[0]["value"][1])
         return None if math.isnan(v) or math.isinf(v) else v
     ns, db = "fare-check", "fare-check-db-[0-9]+"
+    ready = 'kube_node_status_condition{condition="Ready",status="true"}'
     rq = 'farecheck_http_requests_total{route!~".*z"}'
     payload = {
         "db_ready": q(f'sum(kube_pod_status_ready{{namespace="{ns}",pod=~"{db}",condition="true"}})') or 0,
         "db_instances": int(os.environ["DB_INSTANCES"]),
         "error_ratio": q(f'sum(rate({rq[:-1]},status=~"5.."}}[5m])) / sum(rate({rq}[5m]))') or 0,
         "p95_seconds": q('histogram_quantile(0.95, sum by (le) (rate(farecheck_http_request_duration_seconds_bucket{route!~".*z"}[5m])))'),
-        "nodes_ready": q('sum(kube_node_status_condition{condition="Ready",status="true"})') or 0,
+        "nodes_ready": q(f"sum({ready})") or 0,
         "nodes_total": q("count(kube_node_info)") or 0,
+        # Names the machine in the private Telegram alert. The status page never shows it.
+        "nodes_missing": sorted({s["metric"]["node"] for s in series(f"{ready} == 0")}),
     }
     payload = {k: v for k, v in payload.items() if v is not None}
     req = urllib.request.Request(

@@ -84,6 +84,15 @@ function classify(p) {
   return out;
 }
 
+// Which machines are missing, for the Telegram alert only: snapshot() must never read this.
+// Bad or absent names (an older status-push) become an empty list, and the alert falls back to a count.
+const NODE_NAME = /^[a-z0-9][a-z0-9.-]{0,62}$/;
+function nodeInfo(p) {
+  const m = p.nodes_missing;
+  const valid = Array.isArray(m) && m.length <= 16 && m.every((x) => typeof x === "string" && NODE_NAME.test(x));
+  return { ready: num(p.nodes_ready, 0, 64), total: num(p.nodes_total, 1, 64), missing: valid ? m : [] };
+}
+
 async function timingSafeEqual(a, b) {
   const enc = new TextEncoder();
   const [ha, hb] = await Promise.all([
@@ -104,9 +113,14 @@ async function handlePush(req, env) {
   if (body.length > 4096) return new Response("too large", { status: 413 });
   let p;
   try { p = JSON.parse(body); } catch { return new Response("bad json", { status: 400 }); }
+  if (!p || typeof p !== "object") return new Response("bad json", { status: 400 });
   const ts = minute();
   const map = classify(p);
   if (Object.keys(map).length) await writeChecks(env, ts, map);
+  // Written only when it changes, to save D1 writes.
+  await env.DB.prepare(
+    "INSERT INTO meta (k, v) VALUES ('nodes', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v WHERE v <> excluded.v"
+  ).bind(JSON.stringify(nodeInfo(p))).run();
   await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('last_push', ?)").bind(String(ts)).run();
   return Response.json({ ok: true, accepted: Object.keys(map) });
 }
@@ -144,7 +158,10 @@ const CONDITIONS = [
   { key: "website", label: "farecheck.co.ke is down", ok: "farecheck.co.ke is back", component: "website" },
   { key: "api", label: "Lookups & reports are down (/readyz failing)", ok: "Lookups & reports are back", component: "api" },
   { key: "database", label: "Database is down (no ready Postgres replica)", ok: "Database is back", component: "database" },
-  { key: "hosting", label: "Cluster has lost half or more of its nodes", ok: "Cluster nodes are back", component: "hosting" },
+  { key: "hosting", label: "Cluster has lost half or more of its nodes", ok: "More than half the cluster's nodes are back", component: "hosting" },
+  // One machine is enough. The site usually stays up, so this warns on Telegram and doesn't page.
+  // The label, the note and the recovery text are filled in by describeNodes().
+  { key: "node", component: "hosting", warning: true },
   { key: "errors", label: "Error rate is at or above 10%", ok: "Error rate is back to normal", component: "errors" },
   { key: "telemetry", label: "No telemetry from the cluster (home power, internet or cluster down)",
     // Said instead when the site still answers: the house is up, only the reporting is broken.
@@ -164,8 +181,27 @@ async function failing(env, c, now) {
     return !last || now - Number(last) > ALERT_AFTER * 60 + 60;
   }
   const s = await lastStates(env, c.component, ALERT_AFTER);
+  // "down" counts too, so a second machine failing never reads as the first one coming back.
+  if (c.key === "node") return s.length === ALERT_AFTER && s.every((x) => x === "degraded" || x === "down");
   // Internal components only count while telemetry is fresh; stale data is the telemetry alert's job.
   return s.length === ALERT_AFTER && s.every((x) => x === "down");
+}
+
+const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
+
+// `seen` is every machine missing at some point while the alert was open, for the recovery message.
+function describeNodes(info, seen, siteUp) {
+  const { ready, total, missing } = info;
+  const gone = ready !== null && total !== null ? total - ready : null;
+  const label = missing.length ? `${list(missing)} ${missing.length > 1 ? "are" : "is"} down`
+    : gone > 0 ? `${gone} of ${total} machines ${gone > 1 ? "are" : "is"} down` : "A machine is down";
+  const hasMajority = gone > 0 && ready * 2 > total;
+  const lastSpare = hasMajority && (ready - 1) * 2 <= total;
+  const up = siteUp && hasMajority ? "The site is still up" : "";
+  const risk = lastSpare ? "losing one more machine would stop the cluster" : "";
+  const note = up && risk ? `${up}, but ${risk}.` : up ? `${up}.` : risk ? `${risk[0].toUpperCase()}${risk.slice(1)}.` : "";
+  const ok = seen.length ? `${list(seen)} ${seen.length > 1 ? "are" : "is"} back` : "All machines are back";
+  return { label, note, ok };
 }
 
 const fmtDur = (s) => {
@@ -212,22 +248,35 @@ async function evaluateAlerts(env) {
   const msgs = [];
   const pages = []; // [condition, status, since]
   const siteUp = (await lastStates(env, "website", 1))[0] === "ok";
+  const rawNodes = await env.DB.prepare("SELECT v FROM meta WHERE k='nodes'").first("v");
+  const nodes = rawNodes ? JSON.parse(rawNodes) : { ready: null, total: null, missing: [] };
+  const telemetryStale = await failing(env, { key: "telemetry" }, now);
   for (const cond of CONDITIONS) {
-    const c = siteUp && cond.siteUpLabel ? { ...cond, label: cond.siteUpLabel } : cond;
-    const bad = await failing(env, c, now);
+    // Without fresh telemetry nobody knows which machines are up: hold this alert as it is.
+    if (cond.key === "node" && telemetryStale) continue;
+    let c = siteUp && cond.siteUpLabel ? { ...cond, label: cond.siteUpLabel } : cond;
+    const bad = c.key === "telemetry" ? telemetryStale : await failing(env, c, now);
     const o = open[c.key];
+    let seen;
+    if (c.key === "node") {
+      seen = [...new Set([...(o?.nodes || []), ...nodes.missing])].sort();
+      if (o) o.nodes = seen;
+      c = { ...c, ...describeNodes(nodes, seen, siteUp) };
+    }
+    const icon = c.warning ? "🟠" : "🔴";
+    const note = c.note ? `. ${c.note}` : "";
     if (bad && !o) {
       const since = now - (ALERT_AFTER - 1) * 60;
-      open[c.key] = { since, notified: now };
-      pages.push([c, "firing", since]);
-      msgs.push(`🔴 ${c.label}, since ${eat(since)}`);
+      open[c.key] = { since, notified: now, ...(seen && { nodes: seen }) };
+      if (!c.warning) pages.push([c, "firing", since]);
+      msgs.push([c, `${icon} ${c.label}, since ${eat(since)}${note}`]);
     } else if (bad && o && now - o.notified >= REMIND_S) {
       o.notified = now;
-      msgs.push(`🔴 Still: ${c.label}, for ${fmtDur(now - o.since)} (since ${eat(o.since)})`);
+      msgs.push([c, `${icon} Still: ${c.label}, for ${fmtDur(now - o.since)} (since ${eat(o.since)})${note}`]);
     } else if (!bad && o) {
       delete open[c.key];
-      pages.push([c, "resolved", o.since]);
-      msgs.push(`✅ ${c.ok}: down ${fmtDur(now - o.since)}, ${eat(o.since)} to ${eat(now)}`);
+      if (!c.warning) pages.push([c, "resolved", o.since]);
+      msgs.push([c, `✅ ${c.ok}: down ${fmtDur(now - o.since)}, ${eat(o.since)} to ${eat(now)}`]);
     }
   }
   // Persist state before sending, so a send failure can't cause a duplicate storm next minute.
@@ -235,8 +284,12 @@ async function evaluateAlerts(env) {
   await Promise.all(pages.map(([c, st, since]) => incidentio(env, c, st, since, now).catch(() => false)));
   // One message per minute, however many conditions changed: a whole-house outage is one page.
   if (msgs.length) {
-    const head = msgs.some((m) => m.startsWith("🔴")) ? "FareCheck outage" : "FareCheck recovered";
-    await notify(env, `${head}\n\n${msgs.join("\n")}\n\nhttps://status.farecheck.co.ke`);
+    // A missing machine is not an outage, so it only sets the heading when nothing else changed.
+    const has = (warning, ok) => msgs.some(([c, m]) => !!c.warning === warning && m.startsWith("✅") === ok);
+    const head = has(false, false) ? "FareCheck outage"
+      : has(false, true) ? "FareCheck recovered"
+      : has(true, false) ? "Homelab: machine down" : "Homelab: machine back";
+    await notify(env, `${head}\n\n${msgs.map(([, m]) => m).join("\n")}\n\nhttps://status.farecheck.co.ke`);
   }
   return { open: Object.keys(open), sent: msgs.length };
 }

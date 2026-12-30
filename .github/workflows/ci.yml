@@ -60,6 +60,14 @@ jobs:
         with: { persist-credentials: false }
       - run: git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
 
+  status-page:
+    name: status page alert tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: node --test status-page/alerts.test.mjs
+
   workflows:
     name: actionlint
     runs-on: ubuntu-latest

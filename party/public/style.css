@@ -125,7 +125,7 @@ input.num { text-align: right; }
 .meter span { display: block; height: 100%; background: #12b5a0; transition: width .2s ease-out; }
 .meter.over span { background: var(--red); }
 .over { color: var(--red); }
-.card > .block + .block, .total + .block { margin-top: 2rem; }
+.card > .block + .block, .total ~ .block { margin-top: 2rem; }
 .block > header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-bottom: .4rem; }
 .sub { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rows { list-style: none; margin: 0; padding: 0; }

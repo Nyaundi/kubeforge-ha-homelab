@@ -1,0 +1,15 @@
+# Nightly encrypted backups to Cloudflare R2 (ADR 0026). Each CronJob lives in the namespace of the
+# app it backs up; common.yaml adds the parts they share.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [namespace.yaml, sealed-secrets.yaml, databases.yaml, volumes.yaml, maintenance.yaml]
+generatorOptions: { disableNameSuffixHash: true }
+configMapGenerator:
+  - { name: backup-stage, namespace: linkding, files: [stage.py] }
+  - { name: backup-stage, namespace: n8n, files: [stage.py] }
+  - { name: backup-stage, namespace: media, files: [stage.py] }
+patches:
+  - path: common.yaml
+    target: { kind: CronJob }
+  - path: upload.yaml
+    target: { kind: CronJob, name: backup }

@@ -42,7 +42,8 @@ Ubuntu 26.04.1 LTS · containerd · Kubernetes v1.38.0 (kubeadm) · Flannel `10.
 - [ ] UPS with clean shutdown (NUT), off-node etcd backups
 - [x] GitOps with Argo CD, Longhorn storage, Traefik + MetalLB, CloudNativePG; apps: Homepage, Linkding, Miniflux, Wallabag ([runbook](docs/runbooks/apps-and-gitops.md), ADRs 0014–0016)
 - [x] Unplanned failover: k3s-1 lost power, site stayed up ([build log](docs/build-log.md) #55)
-- [ ] TLS on `*.lab`, Tailscale, off-cluster backups ([roadmap](docs/apps-roadmap.md))
+- [ ] TLS on `*.lab`, Tailscale ([roadmap](docs/apps-roadmap.md))
+- [ ] Encrypted off-site backups to Cloudflare R2, with a restore test: built, not switched on yet ([ADR 0026](docs/decisions/0026-off-site-backups.md), [runbook](docs/runbooks/backups.md))
 - [x] Ansible rewritten for kubeadm HA
 - [ ] Replace legacy k3s Terraform
 

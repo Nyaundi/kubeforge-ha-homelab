@@ -1,0 +1,111 @@
+# Postgres databases, as logical dumps: they restore into any Postgres of the same version or newer.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: fare-check }
+spec:
+  schedule: "10 1 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+          initContainers:
+            - name: dump
+              image: ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie
+              # No compression here: restic compresses, and finds unchanged data better without it.
+              command: [sh, -ec, "pg_dump --format=custom --compress=0 --file=/data/fare-check.dump \"$DB_URI\""]
+              env: [{ name: DB_URI, valueFrom: { secretKeyRef: { name: fare-check-db-app, key: uri } } }]
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              volumeMounts: [{ name: stage, mountPath: /data }]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: miniflux }
+spec:
+  schedule: "20 1 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+          initContainers:
+            - name: dump
+              image: ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie
+              # No compression here: restic compresses, and finds unchanged data better without it.
+              command: [sh, -ec, "pg_dump --format=custom --compress=0 --file=/data/miniflux.dump \"$DB_URI\""]
+              env: [{ name: DB_URI, valueFrom: { secretKeyRef: { name: miniflux-db-app, key: uri } } }]
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              volumeMounts: [{ name: stage, mountPath: /data }]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: wallabag }
+spec:
+  schedule: "30 1 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          securityContext: { runAsUser: 65534, runAsGroup: 65534 }
+          # The volume is ReadWriteOnce, so this pod must run on the app's node.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: wallabag } } }
+          initContainers:
+            - name: dump
+              image: ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie
+              # No compression here: restic compresses, and finds unchanged data better without it.
+              command: [sh, -ec, "pg_dump --format=custom --compress=0 --file=/data/wallabag.dump \"$DB_URI\""]
+              env: [{ name: DB_URI, valueFrom: { secretKeyRef: { name: wallabag-db-app, key: uri } } }]
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              volumeMounts: [{ name: stage, mountPath: /data }]
+          containers:
+            - name: restic
+              volumeMounts: [{ name: images, mountPath: /data/images, readOnly: true }]
+          volumes: [{ name: images, persistentVolumeClaim: { claimName: wallabag-images } }]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: sparkyfitness }
+spec:
+  schedule: "40 1 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+          # The volume is ReadWriteOnce, so this pod must run on the app's node.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: sparkyfitness-server } } }
+          initContainers:
+            - name: dump
+              image: postgres:18.3-alpine
+              # roles.sql: the dump grants rights to a second role, which must exist before a restore.
+              command:
+                - sh
+                - -ec
+                - |
+                  pg_dumpall --roles-only --no-role-passwords --file=/data/roles.sql
+                  pg_dump --format=custom --compress=0 --file=/data/sparkyfitness.dump
+              env:
+                - { name: PGHOST, value: sparkyfitness-db }
+                - { name: PGUSER, value: sparky }
+                - { name: PGDATABASE, value: sparkyfitness }
+                - { name: PGPASSWORD, valueFrom: { secretKeyRef: { name: sparkyfitness, key: SPARKY_FITNESS_DB_PASSWORD } } }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              volumeMounts: [{ name: stage, mountPath: /data }]
+          containers:
+            - name: restic
+              volumeMounts: [{ name: files, mountPath: /data/files, readOnly: true }]
+          volumes: [{ name: files, persistentVolumeClaim: { claimName: sparkyfitness-files } }]

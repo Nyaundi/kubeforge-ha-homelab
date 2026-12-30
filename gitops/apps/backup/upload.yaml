@@ -1,0 +1,16 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup }
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: restic
+              # unlock removes only stale locks, such as one left by a power cut.
+              # 2048 KiB/s keeps the house internet usable during the first photo upload.
+              command: [sh, -ec, "restic unlock; exec restic backup --host \"$APP\" --tag scheduled --limit-upload 2048 --exclude lost+found $EXTRA_ARGS /data"]
+              env: [{ name: APP, valueFrom: { fieldRef: { fieldPath: metadata.namespace } } }]
+              volumeMounts: [{ name: stage, mountPath: /data }]
+          volumes: [{ name: stage, emptyDir: { sizeLimit: 5Gi } }]

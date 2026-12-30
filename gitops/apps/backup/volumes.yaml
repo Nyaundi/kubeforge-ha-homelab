@@ -1,0 +1,125 @@
+# App volumes. Left out on purpose: movies, Immich's machine-learning models and Prometheus data can be
+# downloaded or collected again.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: linkding }
+spec:
+  schedule: "50 1 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          securityContext: { runAsUser: 33, runAsGroup: 33 }
+          # The volume is ReadWriteOnce, so this pod must run on the app's node.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: linkding } } }
+          initContainers:
+            - name: stage
+              image: docker.io/library/python:3.14.11-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+              command: [python3, -I, /scripts/stage.py, /src, /data/linkding]
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              volumeMounts:
+                - { name: stage, mountPath: /data }
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+                - { name: src, mountPath: /src, readOnly: true }
+          volumes:
+            - { name: scripts, configMap: { name: backup-stage } }
+            - { name: src, persistentVolumeClaim: { claimName: linkding-data } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: n8n }
+spec:
+  schedule: "0 2 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+          # The volume is ReadWriteOnce, so this pod must run on the app's node.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: n8n } } }
+          initContainers:
+            - name: stage
+              image: docker.io/library/python:3.14.11-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+              command: [python3, -I, /scripts/stage.py, /src, /data/n8n]
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              volumeMounts:
+                - { name: stage, mountPath: /data }
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+                - { name: src, mountPath: /src, readOnly: true }
+          volumes:
+            - { name: scripts, configMap: { name: backup-stage } }
+            - { name: src, persistentVolumeClaim: { claimName: n8n-data } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: media }
+spec:
+  schedule: "10 2 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 14400
+      template:
+        spec:
+          securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+          # The volume is ReadWriteOnce, so this pod must run on the app's node.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: jellyfin } } }
+          initContainers:
+            - name: stage
+              image: docker.io/library/python:3.14.11-alpine3.25@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+              command: [python3, -I, /scripts/stage.py, /src/jellyfin, /data/jellyfin, /src/navidrome, /data/navidrome]
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              volumeMounts:
+                - { name: stage, mountPath: /data }
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+                - { name: jellyfin, mountPath: /src/jellyfin, readOnly: true }
+                - { name: navidrome, mountPath: /src/navidrome, readOnly: true }
+          containers:
+            - name: restic
+              volumeMounts:
+                - { name: music, mountPath: /data/music, readOnly: true }
+                - { name: shared, mountPath: /data/shared, readOnly: true }
+          volumes:
+            - { name: scripts, configMap: { name: backup-stage } }
+            - { name: jellyfin, persistentVolumeClaim: { claimName: jellyfin-config } }
+            - { name: navidrome, persistentVolumeClaim: { claimName: navidrome-data } }
+            - { name: music, persistentVolumeClaim: { claimName: music } }
+            - { name: shared, persistentVolumeClaim: { claimName: shared } }
+---
+# Immich writes its own database dump into /backups on this volume at 02:00. Thumbnails and converted
+# videos are left out: Immich can make them again from the originals.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: immich }
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 72000
+      template:
+        spec:
+          securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+          # The volume is ReadWriteOnce, so this pod must run on the app's node.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - { topologyKey: kubernetes.io/hostname, labelSelector: { matchLabels: { app: immich-server } } }
+          containers:
+            - name: restic
+              env: [{ name: EXTRA_ARGS, value: "--exclude /data/photos/thumbs --exclude /data/photos/encoded-video" }]
+              volumeMounts: [{ name: photos, mountPath: /data/photos, readOnly: true }]
+          volumes:
+            - { name: photos, persistentVolumeClaim: { claimName: photos } }

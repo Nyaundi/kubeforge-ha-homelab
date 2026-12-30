@@ -1,0 +1,30 @@
+# Deletes old backups and checks the repository. Nothing younger than 15 days is ever deleted, because the
+# bucket refuses to delete anything younger than 14 days.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: maintenance, namespace: backup }
+spec:
+  schedule: "0 7 * * *"
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 7200
+      template:
+        spec:
+          securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+          containers:
+            - name: restic
+              command:
+                - sh
+                - -ec
+                - |
+                  restic unlock
+                  # FareCheck deletes visitors' expired data, so its backups must not keep it for long.
+                  restic forget --retry-lock 30m --group-by host --host fare-check --keep-within 15d
+                  for app in miniflux wallabag sparkyfitness linkding n8n media immich; do
+                    restic forget --retry-lock 30m --group-by host --host "$app" --keep-within 15d --keep-daily 30 --keep-monthly 12
+                  done
+                  # Delete only files that no backup uses. Without the 0, prune also merges small new files
+                  # and then deletes the originals, which the bucket refuses for 14 days.
+                  restic prune --retry-lock 30m --max-unused unlimited --max-repack-size 0
+                  # Download and verify a random part of the data every day.
+                  restic check --retry-lock 30m --read-data-subset=200M

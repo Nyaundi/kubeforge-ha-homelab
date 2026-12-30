@@ -45,6 +45,15 @@ check "Argo CD apps synced and healthy" '$2!="Synced" || $3!="Healthy"' get appl
 check "pods running and ready" '$4!="Completed" { split($3,r,"/"); if ($4!="Running" || r[1]!=r[2]) print $1,$2,$3,$4 }' \
   get pods -A --no-headers
 
+# Encrypted backups to R2 (docs/runbooks/backups.md). 30 hours: one nightly run, plus time to catch up after a power cut.
+backups=$(k get cronjobs -A -l kubeforge.dev/backup=true -o json 2>/dev/null | jq -r --argjson now "$(date +%s)" '
+  .items[] | (.status.lastSuccessfulTime // null) as $t
+  | "\(.metadata.namespace)/\(.metadata.name) \(if $t then (($now - ($t|fromdate)) / 3600 | floor) else "never" end)"')
+late=$(awk '$2=="never" || $2>30' <<<"$backups")
+if [ -z "$backups" ]; then bad "backups: no backup jobs found"
+elif [ -n "$late" ]; then bad "backups with no success in the last 30 hours (hours since the last one):"; sed 's/^/        /' <<<"$late"
+else ok "backups ($(wc -l <<<"$backups" | tr -d ' '))"; fi
+
 # The fault of 25 and 26 December: the operator waits for a pod on a dead node.
 stuck=$(k get pods -A -l cnpg.io/podRole=instance --no-headers \
   -o custom-columns='NS:.metadata.namespace,N:.metadata.name,NODE:.spec.nodeName,DEL:.metadata.deletionTimestamp' 2>/dev/null | awk '$4!="<none>"')

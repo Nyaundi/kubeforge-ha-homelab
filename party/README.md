@@ -18,6 +18,9 @@ A guest list, plan and budget for one party. It runs on a Cloudflare Worker + D1
 - **Poster, kanga border and link preview:** original artwork made for this page. `public/share.jpg` is what WhatsApp shows with the link; the date is part of that picture.
 - **Food photos:** openly licensed, cropped square. Authors, licences and links are in `public/photos.js` and shown on the page under **Photo credits**. To add one, put a 480×480 `public/food/<dish-name>.jpg` in place and add its credit there. A dish without a photo gets a plain tile.
 
+## Budget page
+`/budget` is a plain page (`public/budget.html`) that anyone with the address can open. To change it, edit the file, including both totals and the preview text, and deploy.
+
 ## Edit
 ```bash
 open "https://party.njsafaris.com/#key=$(cat ~/.config/kubeforge/party-edit-key)"

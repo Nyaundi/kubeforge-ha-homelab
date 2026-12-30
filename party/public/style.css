@@ -186,3 +186,10 @@ dialog::backdrop { background: rgb(17 17 20 / .6); }
 #invite-status { font-weight: 650; }
 #invite-status:empty { display: none; }
 .editing .row.drinks input.num { padding-inline: .45rem; }
+
+/* Budget page (budget.html) */
+main.one { display: flex; max-width: 640px; }
+.row.cost { grid-template-columns: minmax(0, 1fr) auto; }
+.card > .rows { margin-top: 1rem; }
+.row.all { border-top: var(--edge); font-size: 1.2rem; }
+.row.all .num { font-weight: 800; }
